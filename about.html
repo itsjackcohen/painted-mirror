@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>About Painted mirror</title>
+<meta name="description" content="How the mirror works, what happens to your picture, and every painting in it.">
+<meta name="theme-color" content="#f1f0ee" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#1f1e1d" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon.png">
+<style>
+:root{color-scheme:light dark;--wall:light-dark(#f7f6f4,#222120);--ink:light-dark(#1d1c1b,#f3f1ee);--dim:light-dark(#66635f,#aaa6a0);--line:light-dark(#0000001a,#ffffff24);--field:light-dark(#fff,#ffffff14)}
+*{box-sizing:border-box;min-width:0}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--wall);color:var(--ink);font:17px/1.5 -apple-system,BlinkMacSystemFont,"Helvetica Neue","Segoe UI",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:640px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 20px) max(22px,env(safe-area-inset-right,0px)) 90px max(22px,env(safe-area-inset-left,0px))}
+a{color:inherit;text-decoration-color:color-mix(in srgb,var(--dim) 50%,transparent);text-underline-offset:3px;text-decoration-thickness:1px}a:hover{text-decoration-color:currentColor}
+:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:3px}
+.back{display:inline-flex;align-items:center;gap:6px;font-size:15px;color:var(--dim);text-decoration:none;padding:8px 0}.back:hover{color:var(--ink)}
+.back svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+h1{font-size:34px;line-height:1.15;letter-spacing:-.022em;font-weight:600;margin:44px 0 18px;text-wrap:balance}
+h2{font-size:20px;letter-spacing:-.01em;font-weight:600;margin:46px 0 8px}
+p{margin:0 0 14px;text-wrap:pretty}
+input{width:100%;font:inherit;color:inherit;background:var(--field);border:1px solid var(--line);border-radius:12px;padding:11px 15px;margin:10px 0 6px;-webkit-appearance:none;appearance:none}
+input::placeholder{color:var(--dim)}
+#n{color:var(--dim);font-size:15px;margin:0 0 14px}
+ul{list-style:none;margin:0;padding:0}li{padding:11px 0;border-top:1px solid var(--line);line-height:1.4;content-visibility:auto;contain-intrinsic-size:auto 70px}
+li b{display:block;font-weight:600}li i{font-style:italic}li span{color:var(--dim);font-size:15px;display:block}
+</style>
+</head>
+<body>
+<main>
+ <a class="back" href="./"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>Mirror</a>
+ <h1>A mirror made of paintings</h1>
+ <p>Look into it and a painting looks back. Come close and it follows your face: smile, frown, turn your head. Step back and it follows your body. Bring someone along and it looks for paintings of two, three or four people.</p>
+ <p>Hold still for a moment to keep the one you see. You can also use a photo, or drag the figure’s hands and feet yourself.</p>
+ <h2>Your picture stays with you</h2>
+ <p>Your camera picture and your photos never leave your device. Everything is worked out in your browser, and nothing is uploaded. The pictures you keep are gone when you close the page, unless you save them.</p>
+ <h2>How it matches</h2>
+ <p>Every painted person was measured beforehand: where the shoulders, elbows and knees are, how far a mouth is open, which way a head turns. The mirror measures you the same way and looks for the closest one. The paintings are moved, scaled and evened out in brightness, but never bent, blended or flipped.</p>
+ <h2>The paintings</h2>
+ <p>All of them are in the public domain, or were released without restrictions by the museums that own them. They come from the National Gallery of Art, the Art Institute of Chicago, the Cleveland Museum of Art, the Smithsonian and Wikimedia Commons.</p>
+ <input id="q" type="search" placeholder="Find a painter or a title" aria-label="Find a painter or a title" autocomplete="off">
+ <p id="n" role="status">Loading the list…</p>
+ <ul id="list"></ul>
+ <h2>Software</h2>
+ <p>Body and face reading by <a href="https://ai.google.dev/edge/mediapipe/solutions/guide">MediaPipe</a>, under the <a href="licenses.txt">Apache License 2.0</a>.</p>
+</main>
+<script type="module">
+const list = document.getElementById('list'), n = document.getElementById('n'), plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+try {
+  const d = (await (await fetch('paintings.json')).json()).slice(1), seen = new Map(); for (const r of d) if (!seen.has(r.u)) seen.set(r.u, r);
+  const last = a => plain(/^(unknown|attributed|after|workshop|follower|possibly|style|probably)/i.test(a) ? 'zz' + a : a.replace(/,.*$| \(.*$| (the|d\.) .*$/i, '').split(' ').at(-1)), rows = [...seen.values()].sort((a, b) => last(a.a).localeCompare(last(b.a)) || a.a.localeCompare(b.a) || a.t.localeCompare(b.t));
+  const items = rows.map(r => { const li = document.createElement('li'), b = document.createElement('b'), a = document.createElement('a'), i = document.createElement('i'), s = document.createElement('span'); b.textContent = r.a; i.textContent = r.t; if (/^https:\/\//.test(r.u)) a.href = r.u; a.target = '_blank'; a.rel = 'noopener'; a.append(i); s.textContent = [r.y, r.c].filter(Boolean).join(' · '); li.append(b, a, s); li.key = plain(`${r.a} ${r.t} ${r.y} ${r.c}`); return li; });
+  list.append(...items); const count = k => n.textContent = `${k.toLocaleString('en')} painting${k === 1 ? '' : 's'}`; count(items.length);
+  document.getElementById('q').addEventListener('input', e => { const w = plain(e.target.value).split(/\s+/).filter(Boolean); let k = 0; for (const li of items) { const on = w.every(x => li.key.includes(x)); li.hidden = !on; k += on; } count(k); });
+} catch { n.textContent = 'The list couldn’t be loaded. Try reloading the page.'; }
+</script>
+</body>
+</html>
