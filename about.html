@@ -5,10 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>About Painted mirror</title>
 <meta name="description" content="How the mirror works, what happens to your picture, and every painting in it.">
-<meta name="theme-color" content="#f1f0ee" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#1f1e1d" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f4f3f1">
+<script src="theme.js"></script>
 <link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon.png">
 <style>
-:root{color-scheme:light dark;--wall:light-dark(#f7f6f4,#222120);--ink:light-dark(#1d1c1b,#f3f1ee);--dim:light-dark(#66635f,#aaa6a0);--line:light-dark(#0000001a,#ffffff24);--field:light-dark(#fff,#ffffff14)}
+:root{color-scheme:light;--wall:#f7f6f4;--ink:#1d1c1b;--dim:#66635f;--line:#0000001a;--field:#fff}
+:root[data-theme=dark]{color-scheme:dark;--wall:#1d1a18;--ink:#f5f1ea;--dim:#b3aba1;--line:#ffffff22;--field:#ffffff12}
 *{box-sizing:border-box;min-width:0}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--wall);color:var(--ink);font:17px/1.5 -apple-system,BlinkMacSystemFont,"Helvetica Neue","Segoe UI",Arial,sans-serif;-webkit-font-smoothing:antialiased}
 main{max-width:640px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 20px) max(22px,env(safe-area-inset-right,0px)) 90px max(22px,env(safe-area-inset-left,0px))}
@@ -16,6 +18,7 @@ a{color:inherit;text-decoration-color:color-mix(in srgb,var(--dim) 50%,transpare
 :focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:3px}
 .back{display:inline-flex;align-items:center;gap:6px;font-size:15px;color:var(--dim);text-decoration:none;padding:8px 0}.back:hover{color:var(--ink)}
 .back svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.top{display:flex;align-items:center;justify-content:space-between}#theme{width:40px;height:40px;margin-right:-10px;display:grid;place-items:center;border:0;background:none;color:var(--dim);cursor:pointer}#theme:hover{color:var(--ink)}#theme svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 h1{font-size:34px;line-height:1.15;letter-spacing:-.022em;font-weight:600;margin:44px 0 18px;text-wrap:balance}
 h2{font-size:20px;letter-spacing:-.01em;font-weight:600;margin:46px 0 8px}
 p{margin:0 0 14px;text-wrap:pretty}
@@ -28,7 +31,7 @@ li b{display:block;font-weight:600}li i{font-style:italic}li span{color:var(--di
 </head>
 <body>
 <main>
- <a class="back" href="./"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>Mirror</a>
+ <div class="top"><a class="back" href="./"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>Mirror</a><button id="theme"></button></div>
  <h1>A mirror made of paintings</h1>
  <p>Look into it and a painting looks back. Come close and it follows your face: smile, frown, turn your head. Step back and it follows your body. Bring someone along and it looks for paintings of two, three or four people.</p>
  <p>Hold still for a moment to keep the one you see. You can also use a photo, or drag the figure’s hands and feet yourself.</p>

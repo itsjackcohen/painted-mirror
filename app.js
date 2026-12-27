@@ -87,9 +87,9 @@ async function cut(k, sw) {                                   // hard cut
   const now = performance.now(), g = expose(k, now), f = aim(k, sw); cur = { k, sw, b, g, f, lum: lib[k].l * g, m: place(k, f), at: now };
   shown = shown.filter(x => x !== k); shown.push(k); if (shown.length > 30) shown.shift(); lastCut = now; paint();
   if (mode === 'cam' || mode === 'pose') { log.push({ t: now, k, f, g, wide: W }); while (log.length > 2 && now - log[1].t > FILM) log.shift(); }
-  clearTimeout(capT); capT = setTimeout(caption, mode === 'pose' || mode === 'photo' ? 0 : 170);
+  clearTimeout(capT); $('cap').classList.add('away'); capT = setTimeout(caption, mode === 'photo' ? 0 : 170);      // never leave the last painting's name under this one
 }
-function caption() { const q = lib[cur.k]; $('who').textContent = q.a; $('what').textContent = q.t; $('when').textContent = q.y ? ', ' + q.y : ''; $('cap').href = q.u; $('cap').title = `${q.t}. See it at ${q.c}`; $('cap').style.opacity = 1; }
+function caption() { const q = lib[cur.k]; $('who').textContent = q.a; $('what').textContent = q.t; $('when').textContent = q.y ? ', ' + q.y : ''; $('cap').href = q.u; $('cap').title = `${q.t}. See it at ${q.c}`; $('cap').style.opacity = ''; $('cap').classList.remove('away'); }
 let choosing = false, ahead = false;
 async function choose(force) {
   while (force && choosing) await new Promise(r => setTimeout(r, 15));                                  // a photo must get its painting, even if a cut is under way
@@ -302,7 +302,7 @@ async function useFile(f) {
     if (who.length < 2 && (!who.length || big > .19 || (big > .12 && !hands))) { mesh.reset(); const lm = await readFaceOf(c, vw, vh); if (lm) { shape(TALL); const r = readFace(lm, vw, vh), M = frameOf(c, [[r.x - r.tall * .55, r.y - r.tall * .55], [r.x + r.tall * .55, r.y + r.tall * .75]], .46); rest = null; S = faceState(lm, vw, vh, M, false); } }
     if (S || who.length) shape(!S && who.length > 1 ? 1 : TALL); if (!S && who.length) { const pts = who.flatMap(o => MP.map(i => o.lm[i]).filter(a => a.x > 0 && a.x < 1 && a.y > 0 && a.y < 1 && (a.visibility ?? 1) > .4).map(a => [a.x * vw, a.y * vh])), M = frameOf(c, [[Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1]))], [Math.max(...pts.map(p => p[0])), Math.max(...pts.map(p => p[1]))]], .78); S = { kind: 'body', P: who.map(o => body(o.lm, M, false)) }; }
     if (!S) { setMode(mode); state('off'); say('No face or body found. Try a clearer photo.', 6000); return; }
-    setMode('photo'); U = S; $('photoview').hidden = false; shown = []; lines(); state('wait'); arc(.96); await settle(); state('off'); if (mode !== 'photo') return; await choose(true); say(phone ? 'Tap the painting for another match' : 'Click the painting for another match', 4500);
+    setMode('photo'); U = S; $('photoview').hidden = false; shown = []; lines(); state('wait'); arc(.96); await settle(); if (mode === 'photo') await choose(true); state('off'); if (mode !== 'photo') return; say(phone ? 'Tap the painting for another match' : 'Click the painting for another match', 4500);
   } catch (e) { console.warn(e); waiting = false; state('off'); arrange(); say(sorry, 6000); }
 }
 function frameOf(c, [[x0, y0], [x1, y1]], share) {            // crop the photo around the people and draw it into the frame
@@ -392,7 +392,7 @@ $('go').onclick = () => stream ? keep() : startCam(); $('side').onclick = () => 
 addEventListener('keydown', e => { if ($('wall').open || e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'v') $('view').click(); else if (e.key === 'ArrowRight' && (mode === 'photo' || mode === 'pose')) another(); else if (e.key === 'k' && mode !== 'load') keep(); else if (e.key === 'Escape' && (stream || mode === 'photo' || mode === 'pose')) stream ? stopCam() : back(); });
 $('row').addEventListener('keydown', e => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d && e.target === $('row')) { e.preventDefault(); $('row').scrollBy({ left: d * innerWidth * .6, behavior: 'smooth' }); } });
 if (document.fullscreenEnabled) { $('full').hidden = false; $('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => { $('full').hidden = true; }); }
-const shade = () => { ink = css('--ink'); lines(); }; matchMedia('(prefers-color-scheme: dark)').addEventListener('change', shade);
+const shade = () => { ink = css('--ink'); lines(); }; addEventListener('themechange', shade);
 
 // ---------- hang the paintings: a first room at once; after that, whatever suits the pose jumps the queue
 const groups = { face: [] }, asking = [], line = [], arrivals = []; let ready = 0, base = [], wake = () => { }; const most = phone ? 700 : 2600;
