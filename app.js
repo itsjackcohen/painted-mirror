@@ -98,7 +98,7 @@ async function cut(k, sw) {                                   // hard cut
   if (mode === 'cam' || mode === 'pose') { log.push({ t: now, k, f, g, wide: W }); while (log.length > 2 && now - log[1].t > FILM) log.shift(); }
   clearTimeout(capT); $('cap').classList.add('away'); capT = setTimeout(caption, mode === 'photo' ? 0 : 170);      // never leave the last painting's name under this one
 }
-function caption() { const q = lib[cur.k]; $('who').textContent = q.a; $('what').textContent = q.t; $('when').textContent = q.y ? ', ' + q.y : ''; $('cap').href = q.u; $('cap').title = `${q.t}. See it at ${q.c}`; $('cap').style.opacity = ''; $('cap').classList.remove('away'); }
+function caption() { if (!named) return; const q = lib[cur.k]; $('who').textContent = q.a; $('what').textContent = q.t; $('when').textContent = q.y ? ', ' + q.y : ''; $('cap').href = q.u; $('cap').title = `${q.t}. See it at ${q.c}`; $('cap').style.opacity = ''; $('cap').classList.remove('away'); }
 let choosing = false, ahead = false;
 async function choose(force) {
   while (force && choosing) await new Promise(r => setTimeout(r, 15));                                  // a photo must get its painting, even if a cut is under way
@@ -379,7 +379,7 @@ function printOf(o, k, base) {                                 // the finished p
   const p = plan(o.wide), col = tint(), c = document.createElement('canvas'), b = base || plate(p, k, col), x = c.getContext('2d'); c.width = b.width; c.height = b.height; x.imageSmoothingQuality = 'high'; x.drawImage(b, 0, 0); put(x, p, k, p.L, (x, w, h) => x.drawImage(o.you, 0, 0, w, h)); put(x, p, k, p.R, (x, w, h) => x.drawImage(o.pic, 0, 0, w, h)); label(x, p, k, col, p.L, o.who, HOME); label(x, p, k, col, p.R, ...nameOf(lib[o.k]), true); return c;
 }
 function keep() {                                              // both pictures stop, come together, and become one
-  if (!cur || mode === 'load' || frozen || painter) return; const now = performance.now(), c = document.createElement('canvas'); c.width = 1000 * W; c.height = 1000; lay(c.getContext('2d'), c.width, cur.b, cur);
+  if (!cur || mode === 'load' || frozen || painter || !named) return; const now = performance.now(), c = document.createElement('canvas'); c.width = 1000 * W; c.height = 1000; lay(c.getContext('2d'), c.width, cur.b, cur);
   const o = { k: cur.k, wide: W, pic: c, you: snapYou(), who: posing() ? 'Wooden figure' : count > 1 || (U.kind === 'body' && U.P.length > 1) ? 'Us' : 'You' }, same = kept.findIndex(a => a.k === cur.k); if (same >= 0) kept.splice(same, 1); kept.unshift(o); if (kept.length > (phone ? 16 : 40)) kept.pop();
   const cuts = script(now); frozen = { o, p: plan(W), cuts, tape: mode === 'cam' ? tape : [], end: now, kind: 'picture' }; tape = []; video?.pause(); ringTo(0); say(''); document.body.classList.add('still'); arrange(); lines(); const me = frozen;
   setTimeout(() => { if (frozen !== me) return; const big = printOf(o, 1.25), v = $('print'); me.big = big; me.file = new Promise(r => big.toBlob(r, 'image/jpeg', .93)); v.width = big.width; v.height = big.height; v.getContext('2d').drawImage(big, 0, 0); document.body.classList.add('printed'); buttons(); if (mode === 'cam') idle(7000); }, calm ? 30 : 640);
@@ -477,14 +477,20 @@ const send = k => { if (asking[k] || ready >= most) return; const i = line.index
 async function porter() { for (; ;) { let k = line.pop(); while (k === undefined && base.length && asked0 < quota) { k = base.shift(); if (asking[k]) k = undefined; else asked0++; } if (k === undefined || ready >= most) { await new Promise(r => { const w = wake; wake = () => { w(); r(); }; }); continue; } if (!asking[k]) await fetchOne(k); } }
 function engage() { if (quota < 1e6) { quota = 1e9; for (let i = 0; i < 6; i++) wake(); } }   // somebody is here: now fetch a wide choice of paintings
 async function settle() { for (let i = 0, t = performance.now(); i < 4 && performance.now() - t < 5000; i++) { matches(); const need = wish.slice(0, 8).filter(k => asking[k] !== 2); if (!need.length || ready >= most) return; while (need.some(k => asking[k] !== 2) && performance.now() - t < 5000) await new Promise(r => { arrivals.push(r); setTimeout(r, 400); }); } }   // for a pose that holds still: wait a moment for the closest paintings of all
-async function hang() {
-  const d = await (await fetch('paintings.json')).json(), head = d.shift(); face = head.face; come = .3;
-  lib = d.map((r, k) => {
-    const o = { i: r.i, a: r.a, t: r.t, y: r.y, c: r.c, u: r.u, l: r.l, w: r.w, h: 1000 };
-    if (r.e) { o.kind = 'face'; o.e = { x: r.e[0], y: r.e[1], tall: r.e[2] }; o.z = r.e.slice(3).map((v, i) => clamp((v / 1000 - (i < 3 ? 0 : face.mean[i])) / face.sd[i], -3.2, 3.2)); groups.face.push(k); }
-    else { o.kind = 'body'; o.P = []; for (let n = 0; n < r.p.length; n += 39) { const p = []; for (let i = n; i < n + 39; i += 3) p.push([r.p[i], r.p[i + 1], r.p[i + 2] / 9]); o.P.push(p); } o.F = o.P.map(p => Float32Array.from(feat(p))); (groups[o.P.length] ??= []).push(k); } return o;
+const got = async (u, as) => { for (let i = 0; ; i++) try { const r = await fetch(u); if (!r.ok) throw Error(u + ' ' + r.status); return await r[as](); } catch (e) { if (i > 3) throw e; await new Promise(r => setTimeout(r, 700 * 2 ** i)); } };      // a dropped line is worth a few more tries
+const ON = [-1, 0, 1, 1, 2, 3, 4, 1, 2, 7, 8, 9, 10];           // each joint is told as a step from the one before it on the body
+let named = false;
+async function learnNames() { try { const w = await got('words.json', 'json'); lib.forEach((q, k) => { q.a = w.a[k]; q.t = w.t[k]; q.y = w.y[k]; q.c = w.places[w.c[k]]; q.u = w.u[k]; }); } catch (e) { console.warn(e); } named = true; if (cur && $('cap').classList.contains('away')) caption(); }      // painters, titles and years follow once the first paintings are here
+async function hang() {                                       // the figure comes first; the paintings load while he walks
+  const B = await got('index.bin', 'arrayBuffer'), h = new DataView(B).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(B, 4, h))), N = head.n, id = new Uint8Array(B, 4 + h, 5 * N), at = 4 + h + 5 * N, half = (B.byteLength - at) / 2, lo = new Uint8Array(B, at, half), hi = new Uint8Array(B, at + half, half); face = head.face; come = .3;
+  let o = 0; const next = () => { const v = lo[o] | hi[o++] << 8; return v & 1 ? -(v + 1 >> 1) : v >> 1; }, hex = v => v.toString(16).padStart(2, '0'), run = n => Int32Array.from({ length: n }, next), w = run(N), l = run(N), many = run(N), E = Array.from({ length: 16 }, () => run(head.faces)), Q = [];      // one kind of number after another: packed that way they travel in a third of the space
+  for (let j = 0; j < 13; j++) for (let c = 0; c < 3; c++) { const a = run(head.figures), p = c < 2 && j ? Q[ON[j] * 3 + c] : null; if (p) for (let i = 0; i < a.length; i++) a[i] += p[i]; Q.push(a); }
+  let e = 0, f = 0; lib = Array.from({ length: N }, (_, k) => {
+    const o = { i: Array.from(id.subarray(5 * k, 5 * k + 5), hex).join(''), a: '', t: '', y: '', c: '', u: '', l: l[k] / 1000, w: w[k], h: 1000 };
+    if (!many[k]) { o.kind = 'face'; o.e = { x: E[0][e], y: E[1][e], tall: E[2][e] }; o.z = E.slice(3).map((v, i) => clamp((v[e] / 1000 - (i < 3 ? 0 : face.mean[i])) / face.sd[i], -3.2, 3.2)); e++; groups.face.push(k); }
+    else { o.kind = 'body'; o.P = []; for (let n = 0; n < many[k]; n++, f++) { const p = []; for (let j = 0; j < 39; j += 3) p.push([Q[j][f], Q[j + 1][f], Q[j + 2][f] / 9]); o.P.push(p); } o.F = o.P.map(p => Float32Array.from(feat(p))); (groups[many[k]] ??= []).push(k); } return o;
   });
-  pack(); reelK = head.reel; reel = head.reel.map(k => stance(lib[k].P[0])); let n = 0; await Promise.all(head.reel.slice(0, 4).map(k => fetchOne(k).then(() => come = .3 + .68 * ++n / 4))); await bitmap(head.reel[0]); come = 1;
+  pack(); reelK = head.reel; reel = head.reel.map(k => stance(lib[k].P[0])); let n = 0; await Promise.race([staged, new Promise(r => setTimeout(r, 6000))]); await Promise.all(head.reel.slice(0, 4).map(k => fetchOne(k).then(() => come = .3 + .68 * ++n / 4))); await bitmap(head.reel[0]); come = 1; learnNames();
   base = navigator.connection?.saveData ? head.base.slice(0, 60) : head.base.slice(); for (let i = 0; i < 6; i++) porter();
 }
 // ---------- the opening: the wooden man walks in, the frames go up, and he jumps into his own
@@ -504,9 +510,10 @@ const scene = {
 function enter(now, dt) {
   boot = boot || now; if (man === undefined && now - boot > 9000 && here()) man = null;                    // slow line: do not keep anybody waiting for the show
   if (man === null) { if (!hung) { document.body.classList.remove('acting'); hangUp(); } arrive(now, dt); return; }
-  if (!man || man.acting) return; if (calm) { if (here()) { hangUp(); landed(); } return; } man.open(scene);
+  if (!man || man.acting) return; if (calm || again) { if (here()) { hangUp(); landed(); } return; } man.open(scene);
 }
-import('./stage.js').then(m => m.stage(phone, calm)).then(m => { if (man === null) return; man = m; m.canvas.addEventListener('webglcontextlost', () => { const was = m.acting; m.canvas.remove(); man = null; if (!was) lines(); }); }).catch(e => { console.warn(e); man = null; });
+const again = document.referrer.startsWith(location.origin + '/about') && performance.getEntriesByType('navigation')[0]?.type !== 'reload';      // back from the other page: he is already in his frame
+const staged = import('./stage.js').then(m => m.stage(phone, calm || again)).then(m => { if (man === null) return; man = m; m.canvas.addEventListener('webglcontextlost', () => { const was = m.acting; m.canvas.remove(); man = null; if (!was) lines(); }); }).catch(e => { console.warn(e); man = null; });
 for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => man?.acting && man.skip());
 
 let was = 0;
@@ -516,7 +523,7 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 if (store.get('mirror-view') === 'split') view = 'split';
-dress(); state('off'); shade(); setMode('load'); new ResizeObserver(arrange).observe(room); requestAnimationFrame(loop); fetch('walk.json').then(r => r.json()).then(w => WALK = w);
+dress(); state('off'); shade(); setMode('load'); new ResizeObserver(arrange).observe(room); requestAnimationFrame(loop); got('walk.json', 'json').then(w => WALK = w).catch(() => { });
 if (!navigator.mediaDevices?.getUserMedia) { blind(); state('off'); }
 hang().catch(() => { if (!ready) say('The paintings couldn’t be loaded. Try reloading the page.'); });
 window.__mirror = { get man() { return man; }, get painter() { return painter; }, get still() { return frozen; }, get tape() { return tape; }, get seer() { return seer; }, get ways() { return ways; }, resume, clip, get U() { return U; }, set U(v) { U = v; }, get cur() { return cur; }, get mode() { return mode; }, get log() { return log; }, get ready() { return ready; }, get lib() { return lib; }, get near() { return near; }, get count() { return count; }, matches, choose, lines, keep, openWall, look, settle, setMode, groups, A };

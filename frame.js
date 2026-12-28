@@ -1,6 +1,6 @@
 // The gilt and walnut frame, carved and lit in Blender. One square picture of it serves every width: its two ends, and the ornament between them over the join
 export const B = 56, TALLCARD = 800 + 2 * B;                   // the frame's border, and a framed card's height, in card units
-const img = new Image(); img.src = 'frame-s.webp'; let mid = null;
+const img = new Image(); img.fetchPriority = 'low'; img.src = 'frame-s.webp'; let mid = null;
 export function framed(pic, h) {                               // a picture in its frame, h pixels tall in all
   const k = h / TALLCARD, ph = 800 * k, pw = ph * pic.width / pic.height, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = Math.round(pw + 2 * B * k); c.height = Math.round(h); x.imageSmoothingQuality = 'high'; x.fillStyle = '#2a1c10'; x.fillRect(B * k - 1, B * k - 1, pw + 2, ph + 2); x.drawImage(pic, B * k, B * k, pw, ph);
   if (!img.complete || !img.naturalWidth) { x.fillStyle = '#8a6533'; for (const a of [[0, 0, c.width, B * k], [0, h - B * k, c.width, B * k], [0, 0, B * k, h], [c.width - B * k, 0, B * k, h]]) x.fillRect(...a); return c; }

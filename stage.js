@@ -7,16 +7,23 @@ const { cos, sin, min, max, sqrt } = Math, T = .21, FLOOR = .965, TILT = .17, VI
 const spot = (x, y, z) => { const k = DIST / (DIST - y * sin(TILT) - z * cos(TILT)); return [.5 + x * k / VIEW, .5 - (y * cos(TILT) - z * sin(TILT)) * k / VIEW]; };      // a point, measured from the middle of his window, to its place in that window
 const SOLE = spot(-.75, -2.03, 0), HIPS = spot(-.35, .25, 0);  // what the camera kept still: the floor under him, and in the air his hips
 async function acting() {                                     // every joint of every frame
-  const b = await (await fetch('acting.bin')).arrayBuffer(), n = new DataView(b).getUint32(0, true), A = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); A.m = new Int16Array(b, 4 + n); const J = {}; for (const k in A.end) J[k] = V(...A.end[k]); A.end = J; return A;
+  const r = await fetch('acting.bin'); if (!r.ok) throw Error('acting ' + r.status); const b = await r.arrayBuffer(), n = new DataView(b).getUint32(0, true), A = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), T = (b.byteLength - 4 - n) / 2, F = T / 348, lo = new Uint8Array(b, 4 + n, T), hi = new Uint8Array(b, 4 + n + T, T), J = {}; A.m = new Int16Array(T);
+  for (let x = 0, o = 0; x < 348; x++) { const k = x % 12 < 9 ? 8 : 1; for (let f = 0, p = 0, d = 0; f < F; f++, o++) { const v = lo[o] | hi[o] << 8; d = d + (v & 1 ? -(v + 1 >> 1) : v >> 1) << 16 >> 16; p = p + d << 16 >> 16; A.m[f * 348 + x] = max(-32767, min(32767, p * k)); } }      // each number is told as how much its change changed since the frame before
+  for (const k in A.end) J[k] = V(...A.end[k]); A.end = J; return A;
 }
 const mirrored = J => { const K = {}; for (const k in J) { const o = k.endsWith('L') ? k.slice(0, -1) + 'R' : k.endsWith('R') ? k.slice(0, -1) + 'L' : k; K[o] = J[k].clone(); K[o].x *= -1; } return K; };
 
 export async function stage(phone, plain) {
   const canvas = document.createElement('canvas'); canvas.id = 'man'; canvas.setAttribute('aria-hidden', 'true'); const line = navigator.connection, thin = !!line && (line.saveData || /2g|3g/.test(line.effectiveType || ''));
-  let film = null, late = false; const coming = plain || thin || !FILM ? Promise.resolve(null) : reel(phone ? 'walk-in-s.mp4' : 'walk-in.mp4', 8000).then(f => { if (late) f.end(); else film = f; }).catch(e => { console.warn(e); });
+  let film = null, late = false;
   const [geo, A] = await Promise.all([load('mannequin.bin'), acting()]), m = new Mannequin(canvas, geo, phone ? 4 : 6), night = () => document.documentElement.dusk ?? 0, N = A.n, FPS = A.fps, HANG = A.thud - 4;
   let act = null, down = null, want = null, dirty = false, seen = null, slow = 0, fine = 1, prev = 0, side = 1, box = [0, 0];
-  await Promise.race([coming, new Promise(r => setTimeout(r, 3500))]);
+  // the film is fetched once everything else is here, and only if this line brings it in about a second; otherwise the same performance is drawn live, at once
+  if (FILM && !plain && !thin) {
+    const stop = new AbortController(), t0 = performance.now(); let got = 0, all = 1, tell = () => { }, over = false;
+    const coming = reel(phone ? 'walk-in-s.mp4' : 'walk-in.mp4', stop.signal, (n, m) => { got = n; all = m; tell(); }).then(f => { if (late) f.end(); else film = f; }).catch(e => { if (e?.name !== 'AbortError') console.warn(e); }).finally(() => { over = true; tell(); });
+    while (!over) { await new Promise(r => { tell = r; setTimeout(r, 120); }); const t = performance.now() - t0, left = got ? t * (all - got) / got : 1e4; if (!over && (t > 2200 || (t > 260 && got < all && t + left > 1700))) { late = true; stop.abort(); break; } }
+  }
   const put = (J, px, py, u, floor, shade) => { m.view(J.h.x - (px - m.w / 2) / u, J.h.y - (J.h.z * sin(.1) + (m.h / 2 - py) / u) / cos(.1), u, .1); m.pose(J); m.light(J.h, floor, shade * (1 + .5 * night()), side); m.draw(); };      // his hips at a point of the canvas, one torso being u pixels long
   function strike(n) {                                         // one moment of the performance, on the live figure
     const i = clamp(Math.floor(n), 0, N - 1), j = min(N - 1, i + 1), f = n < A.go && j >= A.go || n < A.land && j >= A.land ? 0 : n - i, c = 348, a = i * c, b = j * c, q = 1 / 32767, g = k => (A.m[a + k] + (A.m[b + k] - A.m[a + k]) * f) * q;
