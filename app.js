@@ -366,7 +366,7 @@ for (const i of ['photo', 'snap']) $(i).addEventListener('change', e => { const 
 
 // ---------- keep a painting, with the picture of you that it answered
 const kept = [];
-function snapYou() { const c = document.createElement('canvas'); const w = c.width = 1000 * W; c.height = 1000; const x = c.getContext('2d'); if (mode === 'cam' && video) { const a = video.videoWidth, b = video.videoHeight, k = Math.max(w / a, 1000 / b) * zoom; x.fillStyle = '#1d1c1b'; x.fillRect(0, 0, w, 1000); x.translate(w, 0); x.scale(-1, 1); x.drawImage(video, (w - a * k) / 2, (1000 - b * k) / 2, a * k, b * k); return c; } if (mode === 'photo') { x.drawImage($('photoview'), 0, 0, w, 1000); return c; } if (posing()) { const g = x.createRadialGradient(w / 2, 300, 0, w / 2, 300, 900); g.addColorStop(0, css('--wall')); g.addColorStop(1, css('--wallm')); x.fillStyle = g; x.fillRect(0, 0, w, 1000); if (man) x.drawImage(man.snap(U.P[0], w, 1000, W), 0, 0); else wooden(c, x); return c; } return null; }
+function snapYou() { const c = document.createElement('canvas'); const w = c.width = 1000 * W; c.height = 1000; const x = c.getContext('2d'); if (mode === 'cam' && video) { const a = video.videoWidth, b = video.videoHeight, k = Math.max(w / a, 1000 / b) * zoom; x.fillStyle = '#1d1c1b'; x.fillRect(0, 0, w, 1000); x.translate(w, 0); x.scale(-1, 1); x.drawImage(video, (w - a * k) / 2, (1000 - b * k) / 2, a * k, b * k); return c; } if (mode === 'photo') { x.drawImage($('photoview'), 0, 0, w, 1000); return c; } if (posing()) { const g = x.createRadialGradient(w / 2, 300, 0, w / 2, 300, 900); g.addColorStop(0, css('--wall')); g.addColorStop(1, css('--wallm')); x.fillStyle = g; x.fillRect(0, 0, w, 1000); if (man) x.drawImage(man.snap(U.P[0], w, 1000), 0, 0); else wooden(c, x); return c; } return null; }
 const tint = () => ({ wall: css('--wall'), mid: css('--wallm'), low: css('--wall2'), ink: css('--ink'), dim: css('--dim'), shade: document.documentElement.dataset.theme === 'dark' ? '#000000' : '#2a251f' });
 const nameOf = q => [q.a, q.t + (q.y ? ', ' + q.y : '')], HOME = 'thepaintedmirror.com';
 function printOf(o, k, base) {                                 // the finished picture
@@ -452,7 +452,7 @@ async function give(blob, name) {                              // the phone's ow
 
 // ---------- controls
 let first = true, man, boot = 0, reelK = [];                                              // when the first painting appears, the mannequin steps aside into its own small picture
-function setMode(m) { mode = m; rank = 0; deck = null; if (m !== 'show' && painter) { painter = null; paint(); } if (man) { man.canvas.hidden = m === 'cam' || m === 'photo'; man.fresh(); } if (m !== 'photo') $('photoview').hidden = true; $('next').classList.toggle('off', m !== 'photo' && m !== 'pose'); $('you').classList.toggle('free', m === 'cam' || m === 'photo'); if (m === 'show') t0 = performance.now(); viewWord(); if (first && m !== 'load') { first = false; if (!man) Object.assign(A.you, { x: A.paint.x, y: A.paint.y, s: A.paint.s, o: 1 }); } arrange(); }
+function setMode(m) { mode = m; rank = 0; deck = null; if (m !== 'show' && painter) { painter = null; paint(); } if (man) { if (m !== 'show' && m !== 'load') man.rest(); man.canvas.hidden = m === 'cam' || m === 'photo'; man.fresh(); } if (m !== 'photo') $('photoview').hidden = true; $('next').classList.toggle('off', m !== 'photo' && m !== 'pose'); $('you').classList.toggle('free', m === 'cam' || m === 'photo'); if (m === 'show') t0 = performance.now(); viewWord(); if (first && m !== 'load') { first = false; if (!man) Object.assign(A.you, { x: A.paint.x, y: A.paint.y, s: A.paint.s, o: 1 }); } arrange(); }
 const viewWord = () => { icon($('copy'), 'copy'); icon($('view'), view === 'large' ? 'split' : 'large'); $('viewword').textContent = view === 'large' ? 'Side by side' : 'Large'; };
 function look(v) { view = v; viewWord(); arrange(); store.set('mirror-view', v); }
 function back() { shape(TALL); from = U?.kind === 'body' && U.P.length === 1 && U.P[0].every(p => p[2] > .4) ? U.P[0] : null; if (!from) U = one(reel[0]); setMode('show'); state('off'); say(hint); }
@@ -487,25 +487,26 @@ function hangUp() {                                            // both frames dr
   if (hung) return; hung = true; placed = false; arrange(); document.body.classList.remove('dawn'); for (const n of ['paint', 'you']) { $(n).classList.add('hang'); $(n).addEventListener('animationend', () => $(n).classList.remove('hang'), { once: true }); }
 }
 async function landed() {                                      // he is in: the frame swings, he takes his first pose, and that painting gets painted
-  first = false; $('youglass').prepend(man.canvas); A.you.vr = calm ? 0 : (A.you.tx > room.clientWidth / 2 ? 1 : -1) * 62; A.you.still = false; document.body.classList.remove('acting'); from = null; U = one(reel[0]); if (!calm) painter = brush(W, (x, w) => lay(x, w, cur.b, cur)); setMode('show'); await cut(reelK[0], null); if (calm) { say(hint); setTimeout(warmUp, 1200); }
+  first = false; $('youglass').prepend(man.canvas, ...document.querySelectorAll('#reel')); A.you.vr = calm ? 0 : (A.you.tx > room.clientWidth / 2 ? 1 : -1) * 62; A.you.still = false; document.body.classList.remove('acting'); from = null; U = one(reel[0]); if (!calm) painter = brush(W, (x, w) => lay(x, w, cur.b, cur), 7, .32); setMode('show'); await cut(reelK[0], null); if (calm) { say(hint); setTimeout(warmUp, 1200); }
 }
 const scene = {
   size: () => [room.clientWidth, room.clientHeight], ready: here, hang: hangUp, land: () => { landed(); },
-  mark() { const w = room.clientWidth, h = room.clientHeight; return { mx: w * (view === 'large' && corner[0] ? .36 : .6), fy: h - Math.max(44, h * .1), u: Math.min(h * .56, w * 1.02) / 4.1 }; },
+  mark() { const w = room.clientWidth, h = room.clientHeight, flip = !(view === 'large' && corner[0]), u = Math.min(h * .56, w * 1.02) / 4.1, d = Math.min(w * (flip ? .4 : .36), 3.9 * u); return { flip, mx: flip ? w - d : d, fy: h - Math.max(44, h * .1), u }; },      // he always enters from the side away from his frame
+  show: c => { if (!first) $('youglass').prepend(c); else room.append(c); },
   goal() { const y = A.you; return { s: y.ts, cx: y.tx + wideCard() / 2 * y.ts, top: y.ty + B * y.ts }; }
 };
 function enter(now, dt) {
   boot = boot || now; if (man === undefined && now - boot > 9000 && here()) man = null;                    // slow line: do not keep anybody waiting for the show
   if (man === null) { if (!hung) { document.body.classList.remove('acting'); hangUp(); } arrive(now, dt); return; }
-  if (!man || man.acting) return; if (calm) { if (here()) { hangUp(); landed(); } return; } room.append(man.canvas); man.open(scene);
+  if (!man || man.acting) return; if (calm) { if (here()) { hangUp(); landed(); } return; } man.open(scene);
 }
-import('./stage.js').then(m => m.stage(phone)).then(m => { if (man === null) return; man = m; m.canvas.addEventListener('webglcontextlost', () => { const was = m.acting; m.canvas.remove(); man = null; if (!was) lines(); }); }).catch(e => { console.warn(e); man = null; });
+import('./stage.js').then(m => m.stage(phone, calm)).then(m => { if (man === null) return; man = m; m.canvas.addEventListener('webglcontextlost', () => { const was = m.acting; m.canvas.remove(); man = null; if (!was) lines(); }); }).catch(e => { console.warn(e); man = null; });
 for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => man?.acting && man.skip());
 
 let was = 0;
 function loop(now) {
   const dt = Math.min(.05, (now - was) / 1000 || .016); was = now;
-  if (document.visibilityState === 'visible') { move(dt); if (held >= 0 && grip < 1) grip = Math.min(1, grip + dt * 7); if (!$('wall').open && !frozen) { if (mode === 'load') enter(now, dt); else if (mode === 'show' && held < 0) { dance(now); lines(); if (!painter) choose(); } else if (mode === 'cam') see(now); } if (painter && cur && painter.frame(pc, now)) { painter = null; if (mode === 'show') say(hint); setTimeout(warmUp, 1200); } man?.tick(now, W); }
+  if (document.visibilityState === 'visible') { move(dt); if (held >= 0 && grip < 1) grip = Math.min(1, grip + dt * 7); if (!$('wall').open && !frozen) { if (mode === 'load') enter(now, dt); else if (mode === 'show' && held < 0) { dance(now); lines(); if (!painter) choose(); } else if (mode === 'cam') see(now); } if (painter && cur && painter.frame(pc, now)) { painter = null; if (mode === 'show') say(hint); setTimeout(warmUp, 1200); } man?.tick(now); }
   requestAnimationFrame(loop);
 }
 if (store.get('mirror-view') === 'split') view = 'split';

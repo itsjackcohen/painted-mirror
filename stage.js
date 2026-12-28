@@ -1,64 +1,67 @@
-// The wooden man on stage: he walks in, looks around, jumps up into his frame, and from then on holds the poses
-import { load, Mannequin, V, clamp, walks, walk, body, STAND, lift, blend, shift, spin, lowest, perform, ease, CYCLE } from './mannequin.js';
-const { cos, sin, min, max, PI } = Math, T = .21, FLOOR = .965, STEP = 7.35, YAW = .5, SPEED = 2.55, TILT = .17;
-const LAND = { yaw: 1.25, y: 1.3, lean: .42, hp: .1, aLs: .75, aRs: .6, aLo: .75, aRo: .8, aLb: .5, aRb: .45, fLf: .06, fRf: -.06, fLa: .34, fRa: .34 };
+// The wooden man. He enters as a film rendered in Blender, laid over the page so that he lands in his own frame; from then on he is drawn live and holds the poses.
+// Where the film cannot play, the same performance is drawn live from the same movements
+import { load, Mannequin, V, clamp, lift, blend, lowest, ease } from './mannequin.js';
+import { reel } from './film.js';
+const FILM = false;                                            // the rendered film joins as soon as it is finished; until then the same acting is drawn live
+const { cos, sin, min, max, sqrt } = Math, T = .21, FLOOR = .965, TILT = .17, VIEW = 5.3, DIST = 110 / 36 * VIEW;
+const spot = (x, y, z) => { const k = DIST / (DIST - y * sin(TILT) - z * cos(TILT)); return [.5 + x * k / VIEW, .5 - (y * cos(TILT) - z * sin(TILT)) * k / VIEW]; };      // a point, measured from the middle of his window, to its place in that window
+const SOLE = spot(-.75, -2.03, 0), HIPS = spot(-.35, .25, 0);  // what the camera kept still: the floor under him, and in the air his hips
+async function acting() {                                     // every joint of every frame
+  const b = await (await fetch('acting.bin')).arrayBuffer(), n = new DataView(b).getUint32(0, true), A = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); A.m = new Int16Array(b, 4 + n); const J = {}; for (const k in A.end) J[k] = V(...A.end[k]); A.end = J; return A;
+}
+const mirrored = J => { const K = {}; for (const k in J) { const o = k.endsWith('L') ? k.slice(0, -1) + 'R' : k.endsWith('R') ? k.slice(0, -1) + 'L' : k; K[o] = J[k].clone(); K[o].x *= -1; } return K; };
 
-export async function stage(phone) {
-  const canvas = document.createElement('canvas'); canvas.id = 'man'; canvas.setAttribute('aria-hidden', 'true');
-  const [geo, w] = await Promise.all([load('mannequin.bin'), fetch('walk.json').then(r => r.json())]); walks(w);
-  const m = new Mannequin(canvas, geo, phone ? 4 : 6), night = () => document.documentElement.dusk ?? 0; let act = null, down = null, want = null, dirty = false, seen = null, slow = 0, fine = 1, prev = 0;
-  // put his hips at a point of the canvas, one torso being u pixels long
-  const put = (J, px, py, u, tilt, floor, shade) => { m.view(J.h.x - (px - m.w / 2) / u, J.h.y - (J.h.z * sin(tilt) + (m.h / 2 - py) / u) / cos(tilt), u, tilt); m.pose(J); m.light(J.h, floor, shade * (1 + .5 * night())); m.draw(); };
-
-  // ---------- the opening. o: size() mark() goal() ready() hang() land()
-  function open(o) { act = { o, t: 0, a: 0, wait: 0, fly: 0, hung: false, last: 0, skip: false }; }
-  function acting(k, dir) {                                    // seconds after he has stopped walking
-    const j = PI / 2 - .72 * dir, up = -.5 * k; return {
-      yaw: [[0, YAW], [.42, 1.32], [1.95, 1.32], [2.3, j]], y: [[0, 1.79], [2.36, 1.8], [2.7, 1.2], [2.76, 1.2], [2.88, 1.88]], twist: [[.4, 0], [.75, .16], [1, .16], [1.4, -.16], [1.8, -.16], [2.1, 0]],
-      hy: [[.12, 0], [.62, .85], [.98, .85], [1.38, -.85], [1.8, -.85], [2.08, up], [2.36, up], [2.7, 0]], hp: [[1.8, 0], [2.08, -.62], [2.4, -.62], [2.7, -.85], [2.88, -.5]], ht: [[1.8, 0], [2.08, .12 * dir], [2.36, 0]],
-      lean: [[.98, .02], [1.38, .09], [1.8, .09], [2.08, -.05], [2.36, -.05], [2.7, .64], [2.88, .08]], bL: [[1.02, 0], [1.4, 1], [1.8, 1], [2.1, 0]],
-      aLs: [[2.34, .02], [2.7, -1], [2.76, -1], [2.88, 1.5]], aRs: [[2.34, .02], [2.7, -1], [2.76, -1], [2.88, 1.4]], aLb: [[2.34, .28], [2.7, .16], [2.88, .3]], aRb: [[2.34, .28], [2.7, .16], [2.88, .3]], aLo: [[2.05, .13], [2.2, .26], [2.4, .16], [2.88, .22]], aRo: [[2.05, .13], [2.2, .26], [2.4, .16], [2.88, .22]],
-      fLl: [[.08, 0], [.2, .1], [.32, 0], [2, 0], [2.1, .08], [2.22, 0]], fRl: [[.22, 0], [.33, .1], [.45, 0], [2.12, 0], [2.22, .08], [2.34, 0]], fLf: [[.3, .05], [2.4, .05], [2.7, .12]], fRf: [[.3, -.05], [2.4, -.05], [2.7, -.1]], fLp: [[2.78, 0], [2.88, -.9]], fRp: [[2.78, 0], [2.88, -.9]]
-    };
+export async function stage(phone, plain) {
+  const canvas = document.createElement('canvas'); canvas.id = 'man'; canvas.setAttribute('aria-hidden', 'true'); const line = navigator.connection, thin = !!line && (line.saveData || /2g|3g/.test(line.effectiveType || ''));
+  let film = null, late = false; const coming = plain || thin || !FILM ? Promise.resolve(null) : reel(phone ? 'walk-in-s.mp4' : 'walk-in.mp4', 8000).then(f => { if (late) f.end(); else film = f; }).catch(e => { console.warn(e); });
+  const [geo, A] = await Promise.all([load('mannequin.bin'), acting()]), m = new Mannequin(canvas, geo, phone ? 4 : 6), night = () => document.documentElement.dusk ?? 0, N = A.n, FPS = A.fps, HANG = A.thud - 4;
+  let act = null, down = null, want = null, dirty = false, seen = null, slow = 0, fine = 1, prev = 0, side = 1, box = [0, 0];
+  await Promise.race([coming, new Promise(r => setTimeout(r, 3500))]);
+  const put = (J, px, py, u, floor, shade) => { m.view(J.h.x - (px - m.w / 2) / u, J.h.y - (J.h.z * sin(.1) + (m.h / 2 - py) / u) / cos(.1), u, .1); m.pose(J); m.light(J.h, floor, shade * (1 + .5 * night()), side); m.draw(); };      // his hips at a point of the canvas, one torso being u pixels long
+  function strike(n) {                                         // one moment of the performance, on the live figure
+    const i = clamp(Math.floor(n), 0, N - 1), j = min(N - 1, i + 1), f = n < A.go && j >= A.go || n < A.land && j >= A.land ? 0 : n - i, c = 348, a = i * c, b = j * c, q = 1 / 32767, g = k => (A.m[a + k] + (A.m[b + k] - A.m[a + k]) * f) * q;
+    A.parts.forEach((p, x) => { const k = x * 12, e = m.parts[p].matrix; e.set(g(k), g(k + 3), g(k + 6), g(k + 9) * 6, g(k + 1), g(k + 4), g(k + 7), g(k + 10) * 6, g(k + 2), g(k + 5), g(k + 8), g(k + 11) * 6, 0, 0, 0, 1); m.parts[p].matrixWorldNeedsUpdate = true; });
   }
-  const flight = dir => { const j = PI / 2 - .72 * dir; return {
-    yaw: [[0, j], [.6, j], [1, LAND.yaw]], lean: [[0, .08], [.42, .75], [.8, .3], [1, LAND.lean]], hp: [[0, -.5], [.4, .5], [1, LAND.hp]], aLs: [[0, 1.5], [.16, 2.5], [.45, .9], [.8, 1.5], [1, LAND.aLs]], aRs: [[0, 1.4], [.16, 2.4], [.45, .9], [.8, 1.4], [1, LAND.aRs]], aLo: [[0, .22], [.5, .2], [1, LAND.aLo]], aRo: [[0, .22], [.5, .2], [1, LAND.aRo]], aLb: [[0, .3], [.42, 1.5], [.8, .4], [1, LAND.aLb]], aRb: [[0, .3], [.42, 1.5], [.8, .4], [1, LAND.aRb]],
-    fLl: [[0, 0], [.42, 1.05], [.75, .4], [1, 1.8 - LAND.y]], fRl: [[0, 0], [.42, 1], [.75, .45], [1, 1.8 - LAND.y]], fLf: [[0, -.12], [.42, .5], [1, LAND.fLf]], fRf: [[0, -.3], [.42, .4], [1, LAND.fRf]], fLa: [[0, .2], [1, LAND.fLa]], fRa: [[0, .2], [1, LAND.fRa]], fLp: [[0, -.9], [.6, -.6], [1, 0]], fRp: [[0, -.9], [.6, -.6], [1, 0]] }; };
-  const FLIGHT = .68, TAKE = 2.88, HANG = 1.72;
+  // ---------- the opening. o: size() mark() goal() ready() hang() land() still()
+  function open(o) { late = true; act = { o, n: 0, film, on: 0, hung: false, landed: false, last: 0, skip: false }; }
+  function begin(s, w) {                                       // start him just outside the page, however wide it is
+    const { mx, u, flip } = s.M, x0 = -(flip ? w - mx : mx) / u - 1.9; let n = 0; while (n < A.go && A.root[2 * n] < x0) n++; s.n = n; side = flip ? -1 : 1; s.on = 1;
+    if (s.film) s.film.seek(n / FPS + .002).then(() => s.film.video.play()).then(() => { s.on = 2; }, () => { s.film = null; film?.end(); film = null; s.on = 2; }); else s.on = 2;
+  }
   function play(now) {
-    const s = act, o = s.o, dt = min(.07, (now - (s.last || now)) / 1000), [w, h] = o.size(), gap = now - prev; prev = now; if (gap > 30 && gap < 300) { if (++slow === 8 && fine > .5) { fine *= .7; slow = 0; } } else slow = max(0, slow - 1);   // a slow phone gets a softer picture rather than a stuttering one
-    const d = fine * min(devicePixelRatio || 1, 2, Math.sqrt(4.5e6 / (w * h))); s.last = now; m.size(w, h, d);
-    const { mx, fy, u } = o.mark(), g = s.hung ? o.goal() : null, far = (mx / u + 1.2) / cos(YAW), brake = .75, tw = (far - brake) / SPEED + 2 * brake / SPEED; s.t += dt;
-    if (s.skip && o.ready()) { if (!s.hung) { s.hung = true; o.hang(); } finish(now); return; }
-    const cam = () => m.view(-(mx - w / 2) / u, (fy - h / 2) / (u * cos(TILT)), u, TILT), shade = .42 * (1 + .5 * night());
-    const stroll = t => { const tb = (far - brake) / SPEED, q = clamp((t - tb) / (2 * brake / SPEED), 0, 1), x = t < tb ? SPEED * t : far - brake * (1 - q) ** 2, J = walk(STEP + (x - far) / CYCLE * 24, YAW), left = far - x; return shift(J, V(-left * cos(YAW), -lowest(J), -left * sin(YAW))); };
-    if (s.t < tw) { const J = stroll(s.t); cam(); m.pose(J); m.light(J.h, 0, shade); m.draw(); return; }
-    const k = g ? clamp((g.cx - mx) / (w * .3), -1, 1) : 1, dir = k < 0 ? -1 : 1;
-    if (s.a < HANG && s.a + dt >= HANG && !s.hung) { if (o.ready()) { s.hung = true; o.hang(); s.a += dt; } else s.wait += dt; } else if (s.a < TAKE) s.a += dt;
-    if (s.a < TAKE) {
-      const p = perform(acting(k, dir), s.a); if (s.wait && s.a < 2.1) p.hy = p.hy - (1 - ease((s.a - 1.8) / .28)) * -.42 * (1 - cos(s.wait * 1.7)) / 1.15; let J = body(p); J = shift(J, V(0, -min(0, lowest(J)), 0)); if (s.a < .3) J = blend(stroll(tw), J, ease(s.a / .3));
-      cam(); m.pose(J); m.light(J.h, 0, shade); m.draw(); return;
+    const s = act, o = s.o, dt = min(.07, (now - (s.last || now)) / 1000), gap = now - prev; prev = now; s.last = now;
+    if (s.skip && !s.landed) { if (!o.ready()) { if (s.film && !s.film.video.paused && s.hung) s.film.video.pause(); } else { if (!s.hung) { s.hung = true; o.hang(); } s.landed = true; finish(now, true); o.land(); return; } }
+    let [w, h] = s.landed ? box : o.size(); if (!w) return; if (!s.landed) s.M = o.mark(); if (!s.on) begin(s, w); if (s.on < 2) return;
+    const flip = side < 0, live = !s.film, cv = live ? canvas : s.film.canvas; if (cv !== s.cv) { s.cv = cv; o.show(cv); } cv.style.transform = flip ? 'scaleX(-1)' : '';
+    if (live) { if (!s.wait) s.n = min(N - 1, s.n + dt * FPS); if (gap > 30 && gap < 300) { if (++slow === 8 && fine > .5) { fine *= .7; slow = 0; } } else slow = max(0, slow - 1); } else { const n = s.film.take(); if (n >= 0) s.n = n; if (s.film.video.ended) s.n = N - 1; }
+    if (s.n >= HANG && !s.hung) { if (o.ready()) { s.hung = true; s.wait = false; o.hang(); if (!live) s.film.video.play().catch(() => { }); } else if (!s.wait) { s.wait = true; if (!live) s.film.video.pause(); } }
+    if (s.n >= A.land && !s.landed) { s.landed = true; o.land(); [w, h] = box; if (!w) return; }
+    // where the page wants him: the floor under him, or his hips in the air; and how long one torso is
+    const n = Math.floor(s.n), dpr = s.landed ? 1 : min(devicePixelRatio || 1, 2, sqrt(4.5e6 / (w * h))), air = n >= A.go && n < A.land; let x, y, U, shade = .42;
+    if (s.landed) { x = w / 2; y = FLOOR * h; U = T * h; }
+    else {
+      const M = s.M, mx = flip ? w - M.mx : M.mx, k = min(n, A.go - 1), rx = A.root[2 * k], rz = A.root[2 * k + 1]; x = mx + rx * M.u; y = M.fy + rz * sin(TILT) * M.u; U = M.u * (1 + .035 * rz);
+      if (air) {
+        const g = o.goal(), t = clamp((s.n - A.go + 1) / (A.land - A.go + 1), 0, 1), v = 800 * T * g.s, hip = (i, u) => { const a = spot(A.hip[3 * i] - .75, A.hip[3 * i + 1] - 2.03, A.hip[3 * i + 2]); return [(a[0] - SOLE[0]) * VIEW * u, (a[1] - SOLE[1]) * VIEW * u]; }, p = hip(A.go - 1, U), q = hip(A.land, v), x0 = x + p[0], y0 = y + p[1], x1 = (flip ? w - g.cx : g.cx) + q[0], y1 = g.top + FLOOR * 800 * g.s + q[1], D = y0 - y1, H = max(D, 0) + min(h * .11, 110), G = 2 * (sqrt(H) + sqrt(H - D)) ** 2; x = x0 + (x1 - x0) * t; y = y0 - sqrt(2 * G * H) * t + G * t * t / 2; U = U * (v / U) ** ease(t); shade *= clamp(1 - (s.n - A.go) / 4, 0, 1);
+      }
     }
-    s.fly += dt / FLIGHT; const f = min(1, s.fly), J = body({ ...perform(flight(dir), f), x: 0, y: 1.88, air: 1 }), from = [mx, fy - 1.88 * cos(TILT) * u], v = 800 * T * g.s, to = [g.cx, g.top + (FLOOR - LAND.y * T) * 800 * g.s], e = f < .5 ? f * .96 + .02 * f : f - .01 * (1 - f) * 2, pu = u * (v / u) ** ease(f), px = from[0] + (to[0] - from[0]) * e, py = from[1] + (to[1] - from[1]) * e - 4 * min(h * .11, 110) * e * (1 - e);
-    if (f >= 1) { finish(now); return; }
-    spin(J, -dir * 2 * PI * ease((f - .06) / .8), J.h.clone()); put(J, px, py, pu, TILT + (.1 - TILT) * f, J.h.y - (fy - py) / pu, .42 * clamp(1 - f * 2.6, 0, 1));
+    if (!live) { const at = air ? HIPS : SOLE, S = VIEW * U * dpr; s.film.draw(x * dpr - at[0] * S, y * dpr - at[1] * S, S, Math.round(w * dpr), Math.round(h * dpr), night()); }
+    else { m.size(w, h, dpr * (s.landed ? 1 : fine)); strike(s.n); m.view(-(x - w / 2) / U, -(h / 2 - y) / U / cos(TILT), U, TILT); const i = 3 * n; m.light(air ? V() : V(A.hip[i] - A.root[2 * n], A.hip[i + 1], A.hip[i + 2] - A.root[2 * n + 1]), air ? -A.hip[i + 1] : 0, shade * (1 + .5 * night()), 1); m.draw(); }
+    if (s.n >= N - 1) finish(now);
   }
-  function finish(now) { const o = act.o; act = null; down = { t: now }; want = null; o.land(); }
-
+  function finish(now, at) {                                   // the film ends on a pose; the live figure takes it up from there
+    const s = act, f = s.film; act = null; canvas.style.transform = ''; down = { t: now, J: side < 0 ? mirrored(A.end) : A.end }; seen = null; dirty = box[0] ? box : false; if (f) { if (at) f.end(); else { inFrame(now); f.canvas.classList.add('bye'); setTimeout(() => f.end(), 260); } film = null; } s.o.show(canvas);
+  }
   // ---------- in his frame
-  function inFrame(now, W) {                                    // his feet touch down, he straightens up, and slides into the pose asked for
-    const t = down ? (now - down.t) / 1000 : 9; let J = null, hx, hy, unit = T;
-    if (want) { J = lift(want); unit = J.unit; hx = J.at.x; hy = -J.at.y; }
-    if (t < 1.35 || !J) {
-      const rise = {}; for (const k in LAND) rise[k] = k === 'y' ? [[0, LAND.y], [.09, 1.12], [.5, 1.82], [.7, 1.8]] : [[.08, LAND[k]], [.52, { ...STAND, yaw: 1.32 }[k]]]; if (!want) rise.hy = [[.6, 0], [1, Math.sin(now / 900) * .4]];
-      const p = perform(rise, t), S = body(p), at = [W / 2, FLOOR - p.y * T], q = want ? ease((t - .42) / .85) : 0; shift(S, S.h.clone().negate()); if (!q) { J = S; hx = at[0]; hy = at[1]; unit = T; } else { J = blend(S, J, q); hx = at[0] + (hx - at[0]) * q; hy = at[1] + (hy - at[1]) * q; unit = T + (unit - T) * q; }
-    }
-    put(J, hx * m.h, hy * m.h, unit * m.h, .1, lowest(J), .36);
+  function inFrame(now) {
+    const W = m.w / m.h, t = down ? (now - down.t) / 1000 : 9; let J = null, hx, hy, unit = T; if (want) { J = lift(want); unit = J.unit; hx = J.at.x; hy = -J.at.y; }
+    if (t < 1 || !J) { const E = (down || { J: A.end }).J, S = {}, q = want ? ease(t / .95) : 0, ax = W / 2 + E.h.x * T, ay = FLOOR - E.h.y * T; for (const k in E) S[k] = /headup|face|toe|sole|fin|palm/.test(k) ? E[k].clone() : E[k].clone().sub(E.h); if (!q) { J = S; hx = ax; hy = ay; unit = T; } else { J = blend(S, J, q); hx = ax + (hx - ax) * q; hy = ay + (hy - ay) * q; unit = T + (unit - T) * q; } }
+    put(J, hx * m.h, hy * m.h, unit * m.h, lowest(J), .36);
   }
   return {
-    canvas, open, get acting() { return !!act; }, skip() { if (act) act.skip = true; }, still() { down = null; },
-    card(P, w, h) { const same = seen && seen.w === w && seen.h === h && seen.P.every((p, i) => Math.abs(p[0] - P[i][0]) + Math.abs(p[1] - P[i][1]) < 1e-5); want = P; if (!same) { dirty = [w, h]; seen = { P, w, h }; } }, fresh() { seen = null; },   // draw only when he has moved
-    tick(now, W) { if (act) { play(now); return; } const busy = down && now - down.t < 1500; if (!busy && !(dirty || !want)) return; const [w, h] = dirty || [m.w, m.h]; dirty = false; if (canvas.hidden) return; if (w) m.size(w, h, 1); inFrame(now, W); },
-    snap(P, w, h, W) { const a = m.w, b = m.h, k = down; want = P; down = null; m.size(w, h, 1); inFrame(0, W); down = k; dirty = [a, b]; return canvas; }
+    canvas, open, get acting() { return !!act && !act.landed; }, get film() { return !!act?.film; }, get at() { return act && act.n; }, skip() { if (act) act.skip = true; }, rest() { if (act?.landed) finish(performance.now(), true); down = null; },
+    card(P, w, h) { box = [w, h]; const same = seen && seen.w === w && seen.h === h && seen.P.every((p, i) => Math.abs(p[0] - P[i][0]) + Math.abs(p[1] - P[i][1]) < 1e-5); want = P; if (!same) { dirty = [w, h]; seen = { P, w, h }; } }, fresh() { seen = null; },   // draw only when he has moved
+    tick(now) { if (act) { play(now); return; } const busy = down && now - down.t < 1100; if (!busy && !dirty) return; const [w, h] = dirty || [m.w, m.h]; dirty = false; if (canvas.hidden || !w) return; m.size(w, h, 1); inFrame(now); },
+    snap(P, w, h) { const k = down, o = box; want = P; down = null; m.size(w, h, 1); inFrame(0); down = k; dirty = o[0] ? o : false; return canvas; }
   };
 }
