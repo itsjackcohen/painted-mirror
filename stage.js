@@ -6,7 +6,7 @@ const LAND = { yaw: 1.25, y: 1.3, lean: .42, hp: .1, aLs: .75, aRs: .6, aLo: .75
 export async function stage(phone) {
   const canvas = document.createElement('canvas'); canvas.id = 'man'; canvas.setAttribute('aria-hidden', 'true');
   const [geo, w] = await Promise.all([load('mannequin.bin'), fetch('walk.json').then(r => r.json())]); walks(w);
-  const m = new Mannequin(canvas, geo, phone ? 4 : 6), night = () => document.documentElement.dataset.theme === 'dark'; let act = null, down = null, want = null, dirty = false, seen = null, slow = 0, fine = 1;
+  const m = new Mannequin(canvas, geo, phone ? 4 : 6), night = () => document.documentElement.dataset.theme === 'dark'; let act = null, down = null, want = null, dirty = false, seen = null, slow = 0, fine = 1, prev = 0;
   // put his hips at a point of the canvas, one torso being u pixels long
   const put = (J, px, py, u, tilt, floor, shade) => { m.view(J.h.x - (px - m.w / 2) / u, J.h.y - (J.h.z * sin(tilt) + (m.h / 2 - py) / u) / cos(tilt), u, tilt); m.pose(J); m.light(J.h, floor, shade * (night() ? 1.5 : 1)); m.draw(); };
 
@@ -26,7 +26,7 @@ export async function stage(phone) {
     fLl: [[0, 0], [.42, 1.05], [.75, .4], [1, 1.8 - LAND.y]], fRl: [[0, 0], [.42, 1], [.75, .45], [1, 1.8 - LAND.y]], fLf: [[0, -.12], [.42, .5], [1, LAND.fLf]], fRf: [[0, -.3], [.42, .4], [1, LAND.fRf]], fLa: [[0, .2], [1, LAND.fLa]], fRa: [[0, .2], [1, LAND.fRa]], fLp: [[0, -.9], [.6, -.6], [1, 0]], fRp: [[0, -.9], [.6, -.6], [1, 0]] }; };
   const FLIGHT = .68, TAKE = 2.88, HANG = 1.72;
   function play(now) {
-    const s = act, o = s.o, dt = min(.07, (now - (s.last || now)) / 1000), [w, h] = o.size(); if (dt > .03) { if (++slow === 8 && fine > .5) { fine *= .7; slow = 0; } } else slow = max(0, slow - 1);   // a slow phone gets a softer picture rather than a stuttering one
+    const s = act, o = s.o, dt = min(.07, (now - (s.last || now)) / 1000), [w, h] = o.size(), gap = now - prev; prev = now; if (gap > 30 && gap < 300) { if (++slow === 8 && fine > .5) { fine *= .7; slow = 0; } } else slow = max(0, slow - 1);   // a slow phone gets a softer picture rather than a stuttering one
     const d = fine * min(devicePixelRatio || 1, 2, Math.sqrt(4.5e6 / (w * h))); s.last = now; m.size(w, h, d);
     const { mx, fy, u } = o.mark(), g = s.hung ? o.goal() : null, far = (mx / u + 1.2) / cos(YAW), brake = .75, tw = (far - brake) / SPEED + 2 * brake / SPEED; s.t += dt;
     if (s.skip && o.ready()) { if (!s.hung) { s.hung = true; o.hang(); } finish(now); return; }

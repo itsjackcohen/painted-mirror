@@ -2,6 +2,7 @@ import { readFace, mirrorFace, WEIGHT, LINES } from './face.js';
 import { mannequin } from './figure.js';
 import { brush } from './brush.js';
 import { framed, B, TALLCARD } from './frame.js';
+import { plan, plate, hang as put, label, run, film as record, canFilm } from './moment.js';
 const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, phone = matchMedia('(pointer:coarse)').matches;
 const pic = $('pic'), lin = $('lines'), yol = $('youlines'), pc = pic.getContext('2d'), room = $('room'), H = 1, TALL = .75; let W = TALL;      // the mirror in its own units: 3 wide and 4 tall for one person, square for several
 // joints: 0 nose, then left/right pairs: 1 2 shoulders, 3 4 elbows, 5 6 wrists, 7 8 hips, 9 10 knees, 11 12 ankles
@@ -9,7 +10,8 @@ const LIMB = [[1, 3, 1.1], [3, 5, 1.4], [2, 4, 1.1], [4, 6, 1.4], [7, 9, 1], [9,
 const ICON = {
   photo: ['Upload a photo', '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="9.7" r="1.6"/><path d="M4 17l5-4.5 3.5 3 3-2.5 4.5 4"/>'], stop: ['Close', '<path d="M6 6l12 12M18 6L6 18"/>'],
   split: ['Side by side', '<rect x="3" y="5.5" width="8" height="13" rx="1"/><rect x="13" y="5.5" width="8" height="13" rx="1"/>'], large: ['Large painting', '<rect x="5" y="3.5" width="14" height="17" rx="1"/><path d="M12.5 6h4v5h-4z"/>'],
-  save: ['Save', '<path d="M12 4v11M7.5 11L12 15.5 16.5 11M5 19.5h14"/>'], bin: ['Remove', '<path d="M5 7h14M10 7V4.5h4V7M7 7l.8 12.5h8.4L17 7"/>']
+  save: ['Save', '<path d="M12 4v11M7.5 11L12 15.5 16.5 11M5 19.5h14"/>'], share: ['Share', '<path d="M12 15V4M8.2 7.3L12 3.5l3.8 3.8M8 10.5H6v9.5h12v-9.5h-2"/>'], clip: ['Clip', '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M10.2 9.2v5.6l4.6-2.8z"/>'], still: ['Picture', '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="9.7" r="1.6"/><path d="M4 17l5-4.5 3.5 3 3-2.5 4.5 4"/>'], copy: ['Copy', '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6.500a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/>'], tick: ['Done', '<path d="M5 12.5l4.5 4.5L19 7.500"/>'],
+  bin: ['Remove', '<path d="M5 7h14M10 7V4.5h4V7M7 7l.8 12.5h8.4L17 7"/>']
 };
 const icon = (b, n) => { if (b.dataset.icon === n) return; b.dataset.icon = n; b.innerHTML = `<svg class="i" viewBox="0 0 24 24">${ICON[n][1]}</svg>`; b.title = ICON[n][0]; b.setAttribute('aria-label', ICON[n][0]); };
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
@@ -29,7 +31,6 @@ function feat(p) {
   const s = mid(p, 1, 2), h = mid(p, 7, 8); add(s, h, 1.2); add(p[1], p[2], .5); add(s, p[0], .8); return out;
 }
 const swapped = p => SWAP.map(i => p[i]);
-function limb(uf, qf) { let a = 0, b = 0; for (let i = 0; i < uf.length; i += 4) { const w = uf[i + 3] * uf[i + 2]; a += w * (qf[i + 2] * (1 - uf[i] * qf[i] - uf[i + 1] * qf[i + 1]) + (1 - qf[i + 2]) * .4); b += w; } return a / (b + .01); }
 function fit(us, qs) {                                        // the size and place at which the painted people sit best on the real ones
   let n = 0, ux = 0, uy = 0, qx = 0, qy = 0;
   for (let k = 0; k < us.length; k++) for (let i = 0; i < 13; i++) { const u = us[k][i], q = qs[k][i], w = JW[i] * u[2] * q[2]; n += w; ux += w * u[0]; uy += w * u[1]; qx += w * q[0]; qy += w * q[1]; }
@@ -44,7 +45,6 @@ function learnRest(f, now) {                                  // drifts towards 
   if (!rest) { rest = [...face.mean]; restAt = now; } const dt = Math.min(.3, (now - restAt) / 1000); restAt = now;
   for (let i = 3; i < 11; i++) { const m = face.mean[i], sd = face.sd[i], up = f[i] > rest[i], lively = i < 6 && up, k = 1 - Math.exp(-dt / (lively ? 30 : i < 6 ? 1.2 : 6)); rest[i] = clamp(rest[i] + (clamp(f[i], m - 1.2 * sd, m + 1.2 * sd) - rest[i]) * k, m - 1.2 * sd, m + (i < 6 ? .5 : 1.2) * sd); }
 }
-function faceGap(a, b) { let s = 0, n = 0; for (let i = 0; i < 13; i++) { const w = WEIGHT[i], d = a[i] - b[i]; s += w * Math.min(4, d * d); n += w; } return s / n; }
 
 const aim = (k, sw) => {                                       // where the painting wants to go, before the canvas has to fill the frame
   const q = lib[k]; if (q.kind === 'face') { const s = U.r.tall / q.e.tall; return { s, ux: U.r.x, uy: U.r.y, qx: q.e.x, qy: q.e.y, r: 1 }; }
@@ -54,15 +54,20 @@ function place(k, f, wide = W) {                              // move and scale 
   const q = lib[k], lo = Math.max(wide / q.w, H / q.h), s = clamp(f.s, lo, lo * (q.kind === 'face' ? 2.1 : 1.8));
   return { s, x: clamp(f.ux - s * f.qx, wide - s * q.w, 0), y: clamp(f.uy - s * f.qy, H - s * q.h, 0) };
 }
+// Every painted figure is 33 numbers, laid end to end. Comparing a pose with one of them is then a single short sum, so thousands take a fraction of a millisecond
+const FL = 33, packs = {};
+function pack() { for (const n of Object.keys(groups)) { if (n === 'face') { packs.face = { keys: Int32Array.from(groups.face), z: Float32Array.from(groups.face.flatMap(k => lib[k].z)) }; continue; } const g = groups[n], d = new Float32Array(g.length * n * FL); let o = 0; for (const k of g) for (const f of lib[k].F) for (let i = 0; i < f.length; i += 4) { d[o++] = f[i] * f[i + 2]; d[o++] = f[i + 1] * f[i + 2]; d[o++] = f[i + 2]; } packs[n] = { keys: Int32Array.from(g), d }; } }
+function asker(u) { const c = new Float32Array(FL + 1); let b = .01, base = 0; for (let i = 0, o = 0; i < u.length; i += 4) { const w = u[i + 3] * u[i + 2]; b += w; base += .4 * w; c[o++] = -w * u[i]; c[o++] = -w * u[i + 1]; c[o++] = .6 * w; } for (let i = 0; i < FL; i++) c[i] /= b; c[FL] = base / b; return c; }
+function dot(c, d, o) { let a = c[FL]; for (let i = 0; i < FL; i++) a += c[i] * d[o + i]; return a; }
+let cost = new Float32Array(0), some = new Float32Array(0);
+function closest(keys, n, want) { let m = 0; for (let i = 0; i < n; i++) if (!!blobs[keys[i]] === want) some[m++] = cost[i]; const cap = want ? 140 : 60; if (!m) return []; const top = m <= cap ? Infinity : some.subarray(0, m).sort()[cap - 1], out = []; for (let i = 0; i < n && out.length < cap; i++) if (cost[i] <= top && !!blobs[keys[i]] === want) out.push([cost[i], keys[i], null, i]); return out; }
 function matches() {                                          // the closest paintings on hand, best first. Closer ones that are not here yet are sent for
-  const here = [], away = []; if (!U) return here;
-  if (U.kind === 'face') { const z = look13(U.r.f); for (const k of groups.face) (blobs[k] ? here : away).push([faceGap(z, lib[k].z), k, null]); }
-  else { const F = U.P.map(p => [feat(p), feat(swapped(p))]); for (const k of groups[U.P.length] || []) { let c = 0; const sw = []; lib[k].F.forEach((f, i) => { const a = limb(F[i][0], f), b = limb(F[i][1], f) + .06; c += Math.min(a, b); sw.push(b < a); }); (blobs[k] ? here : away).push([c / sw.length, k, sw]); } }
-  const finish = (l, n) => { l.sort((x, y) => x[0] - y[0]); l.length = Math.min(l.length, n); const face = U.kind === 'face';
-    for (const e of l) { const f = aim(e[1], e[2]), m = place(e[1], f); e[0] += (face ? 0 : 1.3 * (1 - f.r)) + (face ? .16 : .3) * Math.min(1, Math.abs(Math.log(m.s / f.s))) + (face ? .45 : .7) * Math.min(.6, Math.hypot(m.x + m.s * f.qx - f.ux, m.y + m.s * f.qy - f.uy)); }
-    return l.sort((x, y) => x[0] - y[0]); };
-  finish(here, 140); finish(away, 60); wish = []; for (const e of away.slice(0, 24)) if (!here.length || e[0] < here[Math.min(3, here.length - 1)][0] - .006) wish.push(e[1]);
-  for (const k of wish.slice(0, mode === 'cam' ? 5 : 8).reverse()) send(k); return here.slice(0, 80);
+  if (!U) return []; const face = U.kind === 'face', G = packs[face ? 'face' : U.P.length]; if (!G) return []; const keys = G.keys, n = keys.length; if (cost.length < n) { cost = new Float32Array(n); some = new Float32Array(n); } let ask = null;
+  if (face) { const z = look13(U.r.f), q = G.z; let sum = 0; for (let i = 0; i < 13; i++) sum += WEIGHT[i]; for (let a = 0, o = 0; a < n; a++, o += 13) { let t = 0; for (let i = 0; i < 13; i++) { const d = z[i] - q[o + i]; t += WEIGHT[i] * Math.min(4, d * d); } cost[a] = t / sum; } }
+  else { ask = U.P.map(p => [asker(feat(p)), asker(feat(swapped(p)))]); const m = ask.length, d = G.d; for (let a = 0, o = 0; a < n; a++) { let t = 0; for (let i = 0; i < m; i++, o += FL) t += Math.min(dot(ask[i][0], d, o), dot(ask[i][1], d, o) + .06); cost[a] = t / m; } }
+  const finish = l => { for (const e of l) { if (ask) e[2] = ask.map((c, i) => { const o = (e[3] * ask.length + i) * FL; return dot(c[1], G.d, o) + .06 < dot(c[0], G.d, o); }); const f = aim(e[1], e[2]), m = place(e[1], f); e[0] += (face ? 0 : 1.3 * (1 - f.r)) + (face ? .16 : .3) * Math.min(1, Math.abs(Math.log(m.s / f.s))) + (face ? .45 : .7) * Math.min(.6, Math.hypot(m.x + m.s * f.qx - f.ux, m.y + m.s * f.qy - f.uy)); } return l.sort((x, y) => x[0] - y[0]); };
+  const here = finish(closest(keys, n, true)), away = finish(closest(keys, n, false)); wish = []; for (const e of away.slice(0, 24)) if (!here.length || e[0] < here[Math.min(3, here.length - 1)][0] - .006) wish.push(e[1]);
+  for (const k of wish.slice(0, mode === 'cam' ? 5 : mode === 'show' ? 1 : 8).reverse()) send(k); return here.slice(0, 80);
 }
 
 // ---------- paintings
@@ -113,17 +118,18 @@ async function choose(force) {
 
 // ---------- the line figure: ink on an empty wall, white over a picture
 const HAND = [5, 6, 11, 12, 0, 3, 4, 9, 10]; let held = -1, grip = 0, ink = '#1d1c1b';
+let frozen = null;                                              // set while the finished picture is up
 const posing = () => mode === 'show' || mode === 'pose';
 const wooden = (c, x, dx = 0) => { const u = c.height; mannequin(x, U.P[0].map(p => [(p[0] + dx) * u, p[1] * u]), document.documentElement.dataset.theme === 'dark' ? '#0009' : '#2a251f4d'); };
 function lines() {                                             // the mannequin stands in the empty frame; over a painting there are only handles, so that nothing covers it
   for (const c of [lin, yol]) {
-    const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); if (!U) continue;
+    const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); if (!U || (frozen && (c === lin || !posing()))) continue;
     if (c === lin) { if (mode === 'load') { if (man === null) wooden(c, x); } else if (posing() && view === 'large' && !painter) handles(x, c.width, U.P[0]); continue; }
     if (posing()) { if (video) continue; if (man) man.card(U.P[0], c.width, c.height); else wooden(c, x); if (view === 'split') touch(x, c.width, U.P[0]); }
-    else if (view === 'split' && mode !== 'load') { if (U.kind === 'face') features(x, c.width); else U.P.forEach(p => figure(x, c.width, p)); }
+    else if (mode !== 'load') { if (U.kind === 'face') features(x, c.width); else U.P.forEach(p => figure(x, c.width, p)); }
   }
 }
-const scale = w => Math.max(w / 800, .5 * Math.min(2, devicePixelRatio || 1));
+const scale = w => Math.max(w / 800, (w < 260 ? .34 : .5) * Math.min(2, devicePixelRatio || 1));
 function handles(x, w, body) {                                 // five soft handles on the painting; the bones show only while you pull one
   const u = w / W, q = scale(w); if (held >= 0) { x.globalAlpha = grip; figure(x, w, body); x.globalAlpha = 1; }
   for (const i of [0, 5, 6, 11, 12]) { const [px, py] = body[i], r = (11 + (i === held ? 8 * grip : 0)) * q; x.shadowColor = '#0008'; x.shadowBlur = 12 * q; x.shadowOffsetY = 2 * q; x.beginPath(); x.arc(px * u, py * u, r, 0, 7); x.fillStyle = i === held ? '#fff' : '#ffffffd0'; x.fill(); x.shadowColor = 'transparent'; x.shadowBlur = x.shadowOffsetY = 0; }
@@ -134,7 +140,7 @@ function touch(x, w, body) {                                   // on the mannequ
 }
 function pulse(x, w, body, col) { if (mode !== 'show' || said !== hint || calm) return; const u = w / W, q = scale(w), t = (performance.now() / 1400) % 1, p = body[6]; x.beginPath(); x.arc(p[0] * u, p[1] * u, (14 + 38 * t) * q, 0, 7); x.strokeStyle = col; x.globalAlpha = (1 - t) * .8; x.lineWidth = 4 * q; x.stroke(); x.globalAlpha = 1; }
 function features(x, w) {                                     // the face as the mirror reads it
-  const u = w / W, L = U.lm, q = Math.max(w / 800, .5 * Math.min(2, devicePixelRatio || 1)); x.lineJoin = x.lineCap = 'round';
+  const u = w / W, L = U.lm, q = scale(w); x.lineJoin = x.lineCap = 'round';
   for (const [c, t] of [['#0000004a', 5], ['#fff', 2.4]]) { x.strokeStyle = c; x.lineWidth = t * q; x.beginPath(); for (const l of LINES) l.forEach((i, n) => n ? x.lineTo(L[i][0] * u, L[i][1] * u) : x.moveTo(L[i][0] * u, L[i][1] * u)); x.stroke(); }
 }
 function figure(x, w, body) {                                  // thin white bones, over a picture
@@ -161,15 +167,15 @@ function drag(i, x, y) {
 }
 const at = e => { const r = e.target.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; };
 function grab(x, y, touch, on) {
-  if (!U || U.kind !== 'body' || (on === yol) !== (view === 'split') || !posing()) return -1; const B = U.P[0]; let b = -1, d = touch ? .08 : .05; for (const i of HAND) { const e = Math.hypot(B[i][0] - x, B[i][1] - y) * (i === 0 || i === 5 || i === 6 || i > 10 ? .8 : 1); if (e < d) { d = e; b = i; } }
+  if (!U || U.kind !== 'body' || (on === yol) !== (view === 'split') || !posing() || frozen) return -1; const B = U.P[0]; let b = -1, d = touch ? .08 : .05; for (const i of HAND) { const e = Math.hypot(B[i][0] - x, B[i][1] - y) * (i === 0 || i === 5 || i === 6 || i > 10 ? .8 : 1); if (e < d) { d = e; b = i; } }
   if (b < 0) { const h = mid(B, 7, 8), s = mid(B, 1, 2); if (Math.hypot((h[0] + s[0]) / 2 - x, (h[1] + s[1]) / 2 - y) < .09) b = 7; } return b;
 }
 for (const c of [lin, yol]) {
-  c.addEventListener('pointerdown', e => { const [x, y] = at(e), i = grab(x, y, e.pointerType !== 'mouse', c); if (i < 0) return; e.stopPropagation(); held = i; grip = 0; deck = null; c.setPointerCapture(e.pointerId); c.classList.add('drag'); if (mode !== 'pose') { shape(TALL); U = one(U.P[0].map(p => [...p])); proportion(); setMode('pose'); } rank = 0; say(''); });
+  c.addEventListener('pointerdown', e => { const [x, y] = at(e), i = grab(x, y, e.pointerType !== 'mouse', c); if (i < 0) return; e.stopPropagation(); engage(); held = i; grip = 0; deck = null; c.setPointerCapture(e.pointerId); c.classList.add('drag'); if (mode !== 'pose') { shape(TALL); U = one(U.P[0].map(p => [...p])); proportion(); setMode('pose'); } rank = 0; say(''); });
   c.addEventListener('pointermove', e => { const [x, y] = at(e); if (held < 0) { c.classList.toggle('near', grab(x, y, false, c) >= 0); return; } drag(held, clamp(x, 0, W), clamp(y, 0, H)); lines(); choose(); });
   for (const t of ['pointerup', 'pointercancel']) c.addEventListener(t, () => { if (held >= 0) { held = -1; c.classList.remove('drag'); lines(); if (mode === 'pose') settle().then(() => mode === 'pose' && held < 0 && choose()); } });
 }
-lin.addEventListener('click', () => { if (mode === 'photo') another(); });
+lin.addEventListener('click', () => { if (mode === 'photo' && !frozen) another(); });
 
 // ---------- arrival: a figure walks into the empty frame as the first paintings come in. Its walk is the average of every walker measured in the paintings
 let WALK = null, come = 0, walkX = -.12, phase = 40, begun = 0;
@@ -181,7 +187,7 @@ function arrive(now, dt) {
 }
 let reel = [], t0 = 0, from = null;
 const ease = x => x * x * (3 - 2 * x), hint = 'Drag a hand, or turn on the camera';
-function still(p) { const s = mid(p, 1, 2), h = mid(p, 7, 8), l = Math.hypot(s[0] - h[0], s[1] - h[1]) || 1, k = T / l, ys = p.map(a => a[1]), c = (Math.min(...ys) + Math.max(...ys)) / 2, cx = (s[0] + h[0]) / 2; return p.map(a => [(a[0] - cx) * k + W / 2, (a[1] - c) * k + .54, 1]); }
+function stance(p) { const s = mid(p, 1, 2), h = mid(p, 7, 8), l = Math.hypot(s[0] - h[0], s[1] - h[1]) || 1, k = T / l, ys = p.map(a => a[1]), c = (Math.min(...ys) + Math.max(...ys)) / 2, cx = (s[0] + h[0]) / 2; return p.map(a => [(a[0] - cx) * k + W / 2, (a[1] - c) * k + .54, 1]); }
 function dance(now) { const step = 2100, go = 1150, n = reel.length; if (!n) return; const t = calm ? 0 : Math.max(0, now - t0) / step, j = Math.floor(t), i = j % n, f = calm ? 1 : ease(Math.min(1, (t % 1) * step / go)), a = j === 0 && from ? from : reel[(i + n - 1) % n], b = reel[i]; U = one(a.map((p, q) => [p[0] + (b[q][0] - p[0]) * f, p[1] + (b[q][1] - p[1]) * f, 1])); }
 
 // ---------- two framed cards that move like objects
@@ -200,6 +206,7 @@ function arrange() {
     const g = clamp(vw * .022, 10, 34), row = Math.min((aw - g) / (2 * cd), ah / CH, 1.15), col = Math.min(aw / cd, (ah - g) / (2 * CH), 1.15); stacked = W > TALL && col > row; p.ts = y.ts = stacked ? col : row; y.to = 1; const w = 2 * cd * p.ts + g, h = 2 * CH * p.ts + g;
     if (stacked) { p.tx = y.tx = (vw - cd * p.ts) / 2; y.ty = top + (ah - h) / 2; p.ty = y.ty + CH * p.ts + g; } else { y.tx = (vw - w) / 2; p.tx = y.tx + cd * p.ts + g; p.ty = y.ty = top + (ah - CH * p.ts) / 2; }
   }
+  if (frozen) { const { p: q } = frozen, room4 = 68 + safe + 34, z = Math.min((vw - Math.max(16, vw * .05)) / q.W, (vh - 30 - room4) / q.H, 1.05), x0 = (vw - q.W * z) / 2, y0 = 18 + (vh - 30 - room4 - q.H * z) / 2; frozen.at = [x0, y0, z]; p.ts = y.ts = z; y.tx = x0 + q.L * z; p.tx = x0 + q.R * z; p.ty = y.ty = y0 + q.top * z; y.to = 1; Object.assign($('print').style, { width: q.W * z + 'px', height: q.H * z + 'px', transform: `translate(${x0}px,${y0}px)` }); }
   p.to = hung ? 1 : 0; if (!hung) y.to = 0; for (const c of [p, y]) c.still = false; if (!placed) { placed = true; for (const c of [p, y]) Object.assign(c, { x: c.tx, y: c.ty, s: c.ts, o: c.to }); }
   const cw = cd * p.ts, wide = cw >= 300 || view === 'large' || stacked; room.dataset.view = view; $('cap').style.transform = `translate(${(wide ? p.tx + 3 : y.tx)}px,${p.ty + CH * p.ts + 13}px)`; $('cap').style.width = (wide ? cw - 6 : vw - 2 * y.tx) + 'px';
   const d = Math.min(2, devicePixelRatio || 1), r = Math.max(120, Math.round(800 * W * p.ts * d)), ry = Math.max(120, Math.round(800 * W * (y.to ? y.ts : p.ts) * d)), tall = v => Math.round(v / W);
@@ -218,34 +225,52 @@ function move(dt) {
 }
 {
   const y = $('you'), c = A.you;                              // flick the small picture to any corner; tap it to stand side by side
-  y.addEventListener('pointerdown', e => { if (mode === 'load' || held >= 0) return; pull = { x: e.clientX, y: e.clientY, ox: c.x, oy: c.y, t: performance.now(), far: 0 }; c.vx = c.vy = 0; y.setPointerCapture(e.pointerId); });
+  y.addEventListener('pointerdown', e => { if (mode === 'load' || held >= 0 || frozen) return; pull = { x: e.clientX, y: e.clientY, ox: c.x, oy: c.y, t: performance.now(), far: 0 }; c.vx = c.vy = 0; y.setPointerCapture(e.pointerId); });
   y.addEventListener('pointermove', e => { if (!pull) return; const dx = e.clientX - pull.x, dy = e.clientY - pull.y, now = performance.now(), dt = Math.max(8, now - pull.t) / 1000; pull.far = Math.max(pull.far, Math.hypot(dx, dy)); if (view === 'split') return; const nx = pull.ox + dx, ny = pull.oy + dy; c.vx = .6 * c.vx + .4 * (nx - c.x) / dt; c.vy = .6 * c.vy + .4 * (ny - c.y) / dt; c.x = nx; c.y = ny; c.still = false; pull.t = now; });
   const end = () => { if (!pull) return; const tap = pull.far < 7; pull = null; if (tap) look(view === 'large' ? 'split' : 'large'); else if (view === 'large') { const p = A.paint; corner = [c.x + wideCard() / 2 * c.s + c.vx * .18 > p.tx + wideCard() / 2 * p.ts ? 1 : 0, c.y + CH / 2 * c.s + c.vy * .18 > p.ty + CH / 2 * p.ts ? 1 : 0]; arrange(); } };
   y.addEventListener('pointerup', end); y.addEventListener('pointercancel', end);
 }
 
 // ---------- trackers, loaded only when they are needed: one for bodies, one for faces
-let waiting = false, V = null, files = null; const T1 = {}, arc = f => $('arc').style.strokeDashoffset = 1 - f, load = {};
-async function bytes(u, key, total) { const r = await fetch(u); if (!r.ok) throw Error('load'); const rd = r.body.getReader(), parts = []; let n = 0; for (; ;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; load[key] = Math.min(1, n / total); arc(.04 + .92 * ((load.wasm || 0) * .5 + (load.pose || 0) * .3 + (load.face || 0) * .2)); } return new Uint8Array(await new Blob(parts).arrayBuffer()); }
-async function bodies(kind, run, num) {                       // kind: 'solo' follows one person quickly; 'many' looks for up to four
+let waiting = false, V = null, files = null; const T1 = {}, arc = f => $('arc').style.strokeDashoffset = 1 - f, load = {}, told1 = () => waiting && arc(.04 + .92 * ((load.wasm || 0) * .4 + (load.pose || 0) * .35 + (load.face || 0) * .25));
+// Each reader works in the background, away from the page (reader.js). Where a browser cannot do that, the same readers run in the page itself
+function worker(url) {
+  const w = new Worker(url), wait = new Map(); let n = 0; w.onmessage = ({ data: d }) => { if (d.load) { load[d.load] = d.f; told1(); return; } const q = wait.get(d.id); wait.delete(d.id); d.bad ? q[1](Error(d.bad)) : q[0](d.r); }; w.onerror = e => { e.preventDefault?.(); for (const q of wait.values()) q[1](Error(e.message || 'worker')); wait.clear(); };
+  return (job, d = {}, t = []) => new Promise((r, j) => { wait.set(++n, [r, j]); w.postMessage({ id: n, job, ...d }, t); });
+}
+const within = (p, ms) => Promise.race([p, new Promise((_, j) => setTimeout(() => j(Error('slow')), ms))]), ways = {};
+const small = {}, shrink = (key, src, w, h, most) => { const k = Math.min(1, most / Math.max(w, h)), c = small[key] ??= new OffscreenCanvas(1, 1), a = Math.round(w * k), b = Math.round(h * k); if (c.width !== a || c.height !== b) { c.width = a; c.height = b; } c.getContext('2d').drawImage(src, 0, 0, a, b); return c.transferToImageBitmap(); };
+const seers = () => ways.body ??= (async () => {               // look(which, picture, w, h, now): 'solo' follows one person quickly; 'many' looks for up to four; 'photo' takes its time
+  try { if (!window.OffscreenCanvas) throw 0; const ask = worker('reader.js'); await within(ask('start'), 90000); return { warm: which => ask('warm', { which }), look: (which, src, w, h, t) => { const image = shrink('body', src, w, h, which === 'solo' ? 640 : which === 'many' ? 960 : 1600); return ask('body', { which, image, t }, [image]); } }; } catch (e) { console.warn(e); }
+  const make = which => bodies(which, which === 'photo' ? 'IMAGE' : 'VIDEO', which === 'solo' ? 1 : 4); await make('solo'); return { warm: make, look: async (which, src, w, h, t) => { const l = await make(which); return (which === 'photo' ? l.detect(src) : l.detectForVideo(src, t)).landmarks; } };
+})().catch(e => { ways.body = null; throw e; });
+const facers = () => ways.face ??= (async () => {
+  try { if (!window.OffscreenCanvas) throw 0; const ask = worker('face/reader.js'); await within(ask('start'), 90000); return (src, w, h, fresh) => { const image = shrink('face', src, w, h, 720); return ask('face', { image, fresh }, [image]); }; } catch (e) { console.warn(e); }
+  await faces(); return (src, w, h, fresh) => { if (fresh) mesh.reset(); return readFaceOf(src, w, h); };
+})().catch(e => { ways.face = null; throw e; });
+let seer = null, facer = null; const readers = async () => { [seer, facer] = await Promise.all([seers(), facers()]); };
+async function bytes(u, key, total) { const r = await fetch(u); if (!r.ok) throw Error('load'); const rd = r.body.getReader(), parts = []; let n = 0; for (; ;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; load[key] = Math.min(1, n / total); told1(); } return new Uint8Array(await new Blob(parts).arrayBuffer()); }
+async function bodies(kind, run, num) {
   if (T1[kind]) return T1[kind];
   if (!V) { const [m, wasm] = [bytes('track/pose.task', 'pose', 5777746), bytes('track/vision_wasm_internal.wasm', 'wasm', 9437184)]; V = await import('./track/vision.mjs'); files = { model: await m, wasm: URL.createObjectURL(new Blob([await wasm], { type: 'application/wasm' })) }; }
-  const make = delegate => V.PoseLandmarker.createFromOptions({ wasmLoaderPath: new URL('track/vision_wasm_internal.js', document.baseURI).href, wasmBinaryPath: files.wasm }, { canvas: document.createElement('canvas'), baseOptions: { modelAssetBuffer: files.model.slice(), delegate },   // a canvas of our own: Safari refuses the hidden one it would make itself
-      runningMode: run, numPoses: num, minPoseDetectionConfidence: num > 1 ? .4 : .5 });
-  try { T1[kind] = await make('GPU'); } catch { T1[kind] = await make('CPU'); } return T1[kind];
+  const make = delegate => V.PoseLandmarker.createFromOptions({ wasmLoaderPath: new URL('track/vision_wasm_internal.js', document.baseURI).href, wasmBinaryPath: files.wasm }, { canvas: document.createElement('canvas'), baseOptions: { modelAssetBuffer: files.model.slice(), delegate }, runningMode: run, numPoses: num, minPoseDetectionConfidence: num > 1 ? .4 : .5 });   // a canvas of our own: Safari refuses the hidden one it would make itself
+  try { T1[kind] = await make('CPU'); } catch { T1[kind] = await make('GPU'); } return T1[kind];
 }
 let mesh = null, meshGot = null;
 async function faces() {
   if (mesh) return mesh;                                     // it keeps to its own small page, because the two readers use the same global names
   const f = document.createElement('iframe'); f.src = 'face/frame.html'; f.title = 'Face reader'; f.style.cssText = 'position:absolute;width:1px;height:1px;border:0;opacity:0;pointer-events:none'; f.tabIndex = -1; f.setAttribute('aria-hidden', 'true');
   await new Promise((r, j) => { f.onload = r; f.onerror = j; document.body.append(f); }); if (!f.contentWindow.FaceMesh) throw Error('face');
-  const m = new f.contentWindow.FaceMesh({ locateFile: f => f }); m.setOptions({ maxNumFaces: 1, refineLandmarks: true, minDetectionConfidence: .5, minTrackingConfidence: .5 }); m.onResults(r => meshGot = r.multiFaceLandmarks?.[0] || null); await m.initialize(); load.face = 1; return mesh = m;
+  const m = new f.contentWindow.FaceMesh({ locateFile: f => f }); m.setOptions({ maxNumFaces: 1, refineLandmarks: true, minDetectionConfidence: .5, minTrackingConfidence: .5, useCpuInference: true }); m.onResults(r => meshGot = r.multiFaceLandmarks?.[0] || null); await m.initialize(); load.face = 1; return mesh = m;
 }
 const still0 = document.createElement('canvas');
 async function readFaceOf(src, w, h) {                         // hand it a small still: quicker to read, and a video from this page means nothing to its own page
   const k = Math.min(1, 720 / Math.max(w, h)); still0.width = Math.round(w * k); still0.height = Math.round(h * k); still0.getContext('2d').drawImage(src, 0, 0, still0.width, still0.height);
   meshGot = null; await mesh.send({ image: still0 }); return meshGot && meshGot.map(p => [p.x, p.y, p.z]);
 }
+const slowLine = () => { const c = navigator.connection; return !!c && (c.saveData || /2g|3g/.test(c.effectiveType || '')); };
+function warmUp() { if (!ways.body && !slowLine() && window.OffscreenCanvas) readers().then(() => seer.warm('many')).catch(() => { }); }   // after the opening, get the readers ready, so that the camera answers at once
+
 const MP = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
 const map = (vw, vh, flip, z = 1) => { const k = Math.max(W / vw, H / vh) * z, ox = (W - vw * k) / 2, oy = (H - vh * k) / 2; return { k, f: (x, y) => [(flip ? 1 - x : x) * vw * k + ox, y * vh * k + oy] }; };   // camera picture to mirror, cropped to the mirror's shape
 function body(lm, M, flip) { const p = MP.map(i => { const a = lm[i], b = M.f(a.x, a.y), inside = a.x > -.03 && a.x < 1.03 && a.y > -.03 && a.y < 1.03; return [b[0], b[1], inside ? clamp(((a.visibility ?? 1) - .25) / .5, 0, 1) : 0]; }); return flip ? swapped(p) : p; }   // in a mirror, left and right change places
@@ -257,21 +282,21 @@ function people(all, vw, vh, M, flip, wide) {                       // everyone 
 }
 
 // ---------- camera
-let zoom = 1, video = null, stream = null, lost = 0, quiet = 0, noCam = false, rung = -1, crowd = false, probe = 0, near = false, nearT = 0, seen = -1, busy = false, count = 1, countT = 0;
+let crowds = false, zoom = 1, video = null, stream = null, lost = 0, quiet = 0, noCam = false, rung = -1, crowd = false, probe = 0, near = false, nearT = 0, seen = -1, busy = false, count = 1, countT = 0;
 const sorry = 'The camera reader couldn’t start in this browser. You can still drag the figure.';
 async function startCam() {
   if (stream || waiting || mode === 'load' || noCam) return;
-  waiting = true; state('wait'); arc(.04); say('Your picture stays on this device'); arrange();
+  waiting = true; engage(); state('wait'); arc(.04); say('Your picture stays on this device'); arrange();
   try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false }); }
   catch (e) { waiting = false; blind(); state('off'); arrange(); say(e?.name === 'NotFoundError' ? 'No camera found. Take or choose a photo instead.' : 'The camera is blocked for this page. Allow it in your browser, or tap again to take a photo.', 7000); return; }
   try {
     video = document.createElement('video'); video.playsInline = true; video.muted = true; video.srcObject = stream; await video.play(); $('photoview').hidden = true; $('youglass').prepend(video); if (man) man.canvas.hidden = true; zoom = 1; frameVideo(video.videoWidth, video.videoHeight); arrange();
-    await Promise.all([bodies('solo', 'VIDEO', 1), faces()]); if (!stream) return; arc(1); U = null; rest = null; zoom = 1; quiet = 0; log = []; crowd = near = false; count = 1; shape(TALL); setMode('cam'); state('on'); lost = performance.now(); say('Make a face, or step back and strike a pose', 5000);
-    setTimeout(() => stream && bodies('many', 'VIDEO', 4).catch(() => { }), 1500);
+    told1(); await readers(); if (!stream) return; arc(1); U = null; rest = null; zoom = 1; quiet = 0; log = []; crowd = near = false; count = 1; shape(TALL); setMode('cam'); state('on'); lost = performance.now(); say('Make a face, or step back and strike a pose', 5000);
+    seer.warm('many').then(() => crowds = true).catch(() => { });
   } catch (e) { stopCam(); say(sorry, 6000); } finally { waiting = false; arrange(); }
 }
 function stopCam() { stream?.getTracks().forEach(t => t.stop()); stream = null; video?.remove(); video = null; state('off'); rung = -1; ringTo(0); back(); }
-const state = s => { room.dataset.cam = s; $('go').title = s === 'on' ? 'Keep this painting' : 'Use the camera'; $('go').setAttribute('aria-label', $('go').title); $('goword').textContent = s === 'on' ? 'Keep' : noCam ? 'Take photo' : 'Camera'; const x = s === 'on' || mode === 'photo'; icon($('side'), x ? 'stop' : 'photo'); $('sideword').textContent = x ? 'Close' : 'Upload'; $('photo').hidden = x || s === 'wait'; $('side').tabIndex = x ? 0 : -1; $('snap').hidden = !noCam || s === 'wait'; };
+const state = s => { room.dataset.cam = s; const x = s === 'on' || mode === 'photo', own = mode === 'photo' && s !== 'on' && s !== 'wait'; room.dataset.own = own; $('go').title = s === 'on' || own ? 'Make a picture of this' : 'Use the camera'; $('go').setAttribute('aria-label', $('go').title); $('goword').textContent = s === 'on' ? 'Keep' : own ? 'Share' : noCam ? 'Take photo' : 'Camera'; icon($('side'), x ? 'stop' : 'photo'); $('sideword').textContent = x ? 'Close' : 'Upload'; $('photo').hidden = x || s === 'wait'; $('side').tabIndex = x ? 0 : -1; $('snap').hidden = !noCam || s === 'wait' || own; $('go').tabIndex = noCam && !own ? -1 : 0; };
 function widen(who, vw, vh) {                                 // several people rarely fit a tall frame, so step back until they all do
   let z = 1; if (who.length > 1) { const need = Math.max(...who.map(o => Math.abs(o.x - W / 2) + o.size * .62)); z = clamp(W / 2 / need, Math.min(W / vw, H / vh) / Math.max(W / vw, H / vh), 1); }
   if (Math.abs(z - zoom) > (z < zoom ? .015 : .07) || (z === 1 && zoom !== 1)) zoom = Math.abs(z - zoom) < .02 ? z : zoom + (z - zoom) * .3; frameVideo(vw, vh);
@@ -279,12 +304,18 @@ function widen(who, vw, vh) {                                 // several people 
 function frameVideo(vw, vh) { const M = map(vw, vh, false, zoom), [x, y] = M.f(0, 0); Object.assign(video.style, { width: vw * M.k * 800 + 'px', height: vh * M.k * 800 + 'px', left: `calc(50% + ${(x - W / 2) * 800}px)`, top: y * 800 + 'px' }); }
 const blind = () => { noCam = true; $('go').tabIndex = -1; }, ringTo = f => { for (const r of document.querySelectorAll('#ring rect')) r.style.strokeDashoffset = 1 - f; $('ring').style.opacity = f > 0 && f < 1 ? 1 : 0; };
 function blend(old, p) { return old.map((a, i) => { const d = Math.hypot(p[i][0] - a[0], p[i][1] - a[1]), k = Math.min(1, .35 + d * 14); return [a[0] + (p[i][0] - a[0]) * k, a[1] + (p[i][1] - a[1]) * k, a[2] + (p[i][2] - a[2]) * .4]; }); }
+let stir = 1, tape = [], reelT = 0; const TAPE = 40;
+function roll(now) {                                           // the last three seconds of you, small, for the clip. They never leave this page
+  if (now - reelT < 66 || !video || video.readyState < 2) return; reelT = now; if (tape.length && tape[0].wide !== W) tape = []; const f = tape.length >= TAPE ? tape.shift() : { c: document.createElement('canvas') }, h = 560, w = Math.round(h * W); if (f.c.width !== w || f.c.height !== h) { f.c.width = w; f.c.height = h; } f.t = now; f.wide = W;
+  const x = f.c.getContext('2d'), a = video.videoWidth, b = video.videoHeight, k = Math.max(w / a, h / b) * zoom; x.setTransform(1, 0, 0, 1, 0, 0); if (zoom < 1) { x.fillStyle = '#1d1c1b'; x.fillRect(0, 0, w, h); } x.setTransform(-1, 0, 0, 1, w, 0); x.drawImage(video, (w - a * k) / 2, (h - b * k) / 2, a * k, b * k); tape.push(f);
+}
 async function see(now) {
-  if (busy || !video || !T1.solo || video.readyState < 2 || seen === video.currentTime) return; seen = video.currentTime; busy = true;
+  roll(now);
+  if (busy || !video || !seer || video.readyState < 2 || seen === video.currentTime) return; seen = video.currentTime; busy = true;
   try {
-    const vw = video.videoWidth, vh = video.videoHeight, many = T1.many; let M = map(vw, vh, true);
-    let all; if (crowd && many) all = many.detectForVideo(video, now).landmarks; else { all = T1.solo.detectForVideo(video, now).landmarks; if (many && now - probe > 1100) { probe = now; const a = many.detectForVideo(video, now).landmarks; if (people(a, vw, vh, M, true, true).length > 1) { crowd = true; all = a; } } }
-    let who = people(all || [], vw, vh, M, true, crowd); if (who.length === 1 && crowd) who = who.filter(o => o.x > -.02 && o.x < W + .02); if (!stream) return;
+    const vw = video.videoWidth, vh = video.videoHeight, many = crowds, early = near && count === 1 ? facer(video, vw, vh) : null, gone = () => !stream || mode !== 'cam' || !!frozen; early?.catch(() => { }); let M = map(vw, vh, true);
+    let all; if (crowd && many) all = await seer.look('many', video, vw, vh, now); else { all = await seer.look('solo', video, vw, vh, now); if (many && now - probe > 1100) { probe = now; const a = await seer.look('many', video, vw, vh, now); if (people(a, vw, vh, M, true, true).length > 1) { crowd = true; all = a; } } }
+    let who = people(all || [], vw, vh, M, true, crowd); if (who.length === 1 && crowd) who = who.filter(o => o.x > -.02 && o.x < W + .02); if (gone()) return;
     if (!who.length) { ringTo(0); quiet = 0; if (now - lost > 900) { say('Step into view'); } return; } lost = now;
     // how many people, once it has been steady for a moment
     if (who.length === count) countT = now; else if (now - countT > (who.length > count ? 250 : 700)) { count = who.length; countT = now; U = null; if (count === 1) crowd = false; shape(count > 1 ? 1 : TALL); return; }
@@ -292,28 +323,29 @@ async function see(now) {
     let still = 1;
     if (count === 1) {                                        // close up, the mirror reads your face; further back, your body
       const o = who[0], big = headOf(o.lm, vw, vh) * M.k, hands = Math.max(o.p[5][2], o.p[6][2]) > .5, want = big > .3 || (big > .17 && !hands); if (want === near) nearT = now; else if (now - nearT > (U ? 450 : 0)) { near = want; nearT = now; U = null; }
-      if (near && mesh) {
-        const lm = await readFaceOf(video, vw, vh); if (!stream || mode !== 'cam') return; if (!lm) { near = false; return; }
+      if (near) {
+        const lm = await (early || facer(video, vw, vh)); if (gone()) return; if (!lm) { near = false; return; }
         const s = faceState(lm, vw, vh, M, true); learnRest(s.r.f, now);
         if (U?.kind === 'face') { const a = U.r, b = s.r; let mv = Math.hypot(a.x - b.x, a.y - b.y) * 2; b.f = a.f.map((v, i) => { const d = Math.abs(b.f[i] - v) / (face.sd[i] || 1); mv += d * .012; return v + (b.f[i] - v) * Math.min(1, .3 + d * .5); }); for (const n of ['x', 'y', 'tall']) b[n] = a[n] + (b[n] - a[n]) * .5; still = mv; }
         U = s;
       }
     }
     if (count > 1 || !near) { if (zoom !== 1) M = map(vw, vh, true, zoom); const P = who.map(o => zoom === 1 ? o.p : body(o.lm, M, true)); if (U?.kind === 'body' && U.P.length === P.length) { let mv = 0, n = 0; U.P.forEach((a, k) => a.forEach((j, i) => { mv += Math.hypot(P[k][i][0] - j[0], P[k][i][1] - j[1]) * Math.min(j[2], P[k][i][2]); n++; })); still = mv / n * 5.7; U = { kind: 'body', P: U.P.map((a, k) => blend(a, P[k])) }; } else U = { kind: 'body', P }; }
-    if (!U) return; if (still < .04) quiet = quiet || now; else { quiet = 0; if (cur?.k !== rung) rung = -1; } if (said === 'Step into view') say('');
-    choose(); lines(); const f = !quiet || !cur || cur.k === rung ? 0 : Math.min(1, (now - Math.max(quiet + 350, cur.at + 450)) / 1300); ringTo(Math.max(0, f)); if (f >= 1) { rung = cur.k; keep(); }
+    if (!U) return; stir += (Math.min(still, .4) - stir) * .3; if (stir < (count > 1 ? .062 : .045)) quiet = quiet || now;   // judged over half a second, since nobody stands like a statue
+    else { quiet = 0; if (cur?.k !== rung) rung = -1; } if (said === 'Step into view') say('');
+    choose(); lines(); const f = !quiet || !cur || cur.k === rung ? 0 : Math.min(1, (now - Math.max(quiet + 350, cur.at + 450)) / 1300); ringTo(Math.max(0, f)); if (f > .12 && f < 1) say('Hold it'); else if (said === 'Hold it') say(''); if (f >= 1) { rung = cur.k; keep(); }
   } catch (e) { console.warn(e); } finally { busy = false; }
 }
 
 // ---------- a photo
 async function useFile(f) {
   if (!f || mode === 'load' || waiting) return; if (stream) stopCam(); const im = new Image(), url = URL.createObjectURL(f); im.src = url;
-  try { await im.decode(); } catch { say('That file couldn’t be opened as a picture.', 5000); return; } waiting = true; state('wait'); arc(.04); say('');
+  try { await im.decode(); } catch { say('That file couldn’t be opened as a picture.', 5000); return; } waiting = true; engage(); state('wait'); arc(.04); say('');
   try {
     const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-    const [tr] = await Promise.all([bodies('photo', 'IMAGE', 4), faces()]), vw = c.width, vh = c.height, flat = map(vw, vh, false); let who = people(tr.detect(c).landmarks, vw, vh, { k: 1 / vh, f: (x, y) => [x * W, y] }, false), S = null; waiting = false;
+    told1(); await readers(); const vw = c.width, vh = c.height, seenHere = await seer.look('photo', c, vw, vh); let who = people(seenHere, vw, vh, { k: 1 / vh, f: (x, y) => [x * W, y] }, false), S = null; waiting = false;
     const big = who.length === 1 ? headOf(who[0].lm, vw, vh) / vh : 0, hands = who.length === 1 && Math.max(who[0].p[5][2], who[0].p[6][2]) > .5;
-    if (who.length < 2 && (!who.length || big > .19 || (big > .12 && !hands))) { mesh.reset(); const lm = await readFaceOf(c, vw, vh); if (lm) { shape(TALL); const r = readFace(lm, vw, vh), M = frameOf(c, [[r.x - r.tall * .55, r.y - r.tall * .55], [r.x + r.tall * .55, r.y + r.tall * .75]], .46); rest = null; S = faceState(lm, vw, vh, M, false); } }
+    if (who.length < 2 && (!who.length || big > .19 || (big > .12 && !hands))) { const lm = await facer(c, vw, vh, true); if (lm) { shape(TALL); const r = readFace(lm, vw, vh), M = frameOf(c, [[r.x - r.tall * .55, r.y - r.tall * .55], [r.x + r.tall * .55, r.y + r.tall * .75]], .46); rest = null; S = faceState(lm, vw, vh, M, false); } }
     if (S || who.length) shape(!S && who.length > 1 ? 1 : TALL); if (!S && who.length) { const pts = who.flatMap(o => MP.map(i => o.lm[i]).filter(a => a.x > 0 && a.x < 1 && a.y > 0 && a.y < 1 && (a.visibility ?? 1) > .4).map(a => [a.x * vw, a.y * vh])), M = frameOf(c, [[Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1]))], [Math.max(...pts.map(p => p[0])), Math.max(...pts.map(p => p[1]))]], .78); S = { kind: 'body', P: who.map(o => body(o.lm, M, false)) }; }
     if (!S) { setMode(mode); state('off'); say('No face or body found. Try a clearer photo.', 6000); return; }
     setMode('photo'); U = S; $('photoview').hidden = false; shown = []; lines(); state('wait'); arc(.96); await settle(); if (mode === 'photo') await choose(true); state('off'); if (mode !== 'photo') return; say(phone ? 'Tap the painting for another match' : 'Click the painting for another match', 4500);
@@ -335,11 +367,43 @@ for (const i of ['photo', 'snap']) $(i).addEventListener('change', e => { const 
 // ---------- keep a painting, with the picture of you that it answered
 const kept = [];
 function snapYou() { const c = document.createElement('canvas'); const w = c.width = 1000 * W; c.height = 1000; const x = c.getContext('2d'); if (mode === 'cam' && video) { const a = video.videoWidth, b = video.videoHeight, k = Math.max(w / a, 1000 / b) * zoom; x.fillStyle = '#1d1c1b'; x.fillRect(0, 0, w, 1000); x.translate(w, 0); x.scale(-1, 1); x.drawImage(video, (w - a * k) / 2, (1000 - b * k) / 2, a * k, b * k); return c; } if (mode === 'photo') { x.drawImage($('photoview'), 0, 0, w, 1000); return c; } if (posing()) { const g = x.createRadialGradient(w / 2, 300, 0, w / 2, 300, 900); g.addColorStop(0, css('--wall')); g.addColorStop(1, css('--wallm')); x.fillStyle = g; x.fillRect(0, 0, w, 1000); if (man) x.drawImage(man.snap(U.P[0], w, 1000, W), 0, 0); else wooden(c, x); return c; } return null; }
-function keep() {
-  if (!cur || mode === 'load') return; const c = document.createElement('canvas'), cd = wideCard(); c.width = 1000 * W; c.height = 1000; lay(c.getContext('2d'), c.width, cur.b, cur);
-  const same = kept.findIndex(o => o.k === cur.k); if (same >= 0) kept.splice(same, 1); kept.unshift({ k: cur.k, wide: W, pic: c, you: snapYou() }); if (kept.length > (phone ? 16 : 40)) kept.pop(); if (mode === 'cam') say('Kept', 1100);
-  const f = document.createElement('div'), g = framed(c, 520); f.id = 'fly'; f.append(g); room.append(f); const p = A.paint; pile(); const r = $('pile').getBoundingClientRect(), o = room.getBoundingClientRect();
-  f.animate([{ transform: `translate(${p.tx}px,${p.ty}px) scale(${p.ts})` }, { transform: `translate(${(p.tx + r.left) / 2}px,${(p.ty + r.top) / 2 - 30}px) scale(${p.ts * .42})`, offset: .45 }, { transform: `translate(${r.left - o.left + 3}px,${r.top - o.top + 3}px) scale(${42 / cd})` }], { duration: calm ? 1 : 620, easing: 'cubic-bezier(.45,0,.2,1)' }).finished.catch(() => { }).then(() => { f.remove(); $('pile').animate([{ scale: 1.18 }, { scale: 1 }], { duration: 320, easing: 'ease-out' }); });
+const tint = () => ({ wall: css('--wall'), mid: css('--wallm'), low: css('--wall2'), ink: css('--ink'), dim: css('--dim'), shade: document.documentElement.dataset.theme === 'dark' ? '#000000' : '#2a251f' });
+const nameOf = q => [q.a, q.t + (q.y ? ', ' + q.y : '')], HOME = 'painted-mirror.vercel.app';
+function printOf(o, k, base) {                                 // the finished picture
+  const p = plan(o.wide), col = tint(), c = document.createElement('canvas'), b = base || plate(p, k, col), x = c.getContext('2d'); c.width = b.width; c.height = b.height; x.imageSmoothingQuality = 'high'; x.drawImage(b, 0, 0); put(x, p, k, p.L, (x, w, h) => x.drawImage(o.you, 0, 0, w, h)); put(x, p, k, p.R, (x, w, h) => x.drawImage(o.pic, 0, 0, w, h)); label(x, p, k, col, p.L, o.who, HOME); label(x, p, k, col, p.R, ...nameOf(lib[o.k]), true); return c;
+}
+function keep() {                                              // both pictures stop, come together, and become one
+  if (!cur || mode === 'load' || frozen || painter) return; const now = performance.now(), c = document.createElement('canvas'); c.width = 1000 * W; c.height = 1000; lay(c.getContext('2d'), c.width, cur.b, cur);
+  const o = { k: cur.k, wide: W, pic: c, you: snapYou(), who: posing() ? 'Wooden figure' : count > 1 || (U.kind === 'body' && U.P.length > 1) ? 'Us' : 'You' }, same = kept.findIndex(a => a.k === cur.k); if (same >= 0) kept.splice(same, 1); kept.unshift(o); if (kept.length > (phone ? 16 : 40)) kept.pop();
+  const cuts = script(now); frozen = { o, p: plan(W), cuts, tape: mode === 'cam' ? tape : [], end: now, kind: 'picture' }; tape = []; video?.pause(); ringTo(0); say(''); document.body.classList.add('still'); arrange(); lines(); const me = frozen;
+  setTimeout(() => { if (frozen !== me) return; const big = printOf(o, 1.25), v = $('print'); me.big = big; me.file = new Promise(r => big.toBlob(r, 'image/jpeg', .93)); v.width = big.width; v.height = big.height; v.getContext('2d').drawImage(big, 0, 0); document.body.classList.add('printed'); buttons(); if (mode === 'cam') idle(7000); }, calm ? 30 : 640);
+}
+function script(now) {                                         // which paintings the clip shows, and when, in seconds before the end
+  if (mode === 'cam') { const from = Math.max(now - 2900, tape[0]?.t ?? now), L = log.filter((e, i) => e.wide === W && (log[i + 1]?.t ?? 1e15) > from && blobs[e.k]).slice(-18); if (now - from > 900 && L.length > 1) return { len: (now - from) / 1000, list: L.map(e => ({ k: e.k, g: e.g, m: place(e.k, e.f), t: Math.max(0, (e.t - from) / 1000) })) }; }
+  const l = lib[cur.k].l * cur.g, near = matches().filter(e => e[1] !== cur.k).slice(0, 5).reverse(); const list = near.map((e, i) => ({ k: e[1], g: clamp(l / lib[e[1]].l, .5, 1.9), m: place(e[1], aim(e[1], e[2])), t: i * .24 })); list.push({ k: cur.k, g: cur.g, m: cur.m, t: list.length * .24 }); return { len: list.length * .24 - .24 + .02, list };
+}
+let nap = 0;                                                   // standing back from the camera, nobody can press a button, so the mirror takes up again by itself
+function idle(ms) { clearTimeout(nap); const h = $('backarc'); h.getAnimations().forEach(a => a.cancel()); if (!ms) return; h.animate([{ strokeDashoffset: 0, opacity: 1 }, { strokeDashoffset: 1, opacity: 1 }], { duration: ms }); nap = setTimeout(resume, ms); }
+function buttons() { const s = frozen; if (!s) return; const film = s.kind === 'clip', send = $('send'); icon(send, s.done ? 'tick' : phone ? 'share' : 'save'); $('sendword').textContent = s.done || (phone ? 'Share' : 'Save'); send.disabled = film && !s.clip; icon($('kind'), film ? 'still' : 'clip'); $('kindword').textContent = film ? 'Picture' : 'Clip'; $('kindslot').hidden = !canFilm(); $('copyslot').hidden = phone || film || !window.ClipboardItem || !navigator.clipboard?.write; }
+function told(t) { const s = frozen; if (!s) return; s.done = t; buttons(); setTimeout(() => { if (frozen === s) { s.done = ''; buttons(); } }, 1800); }
+async function clip() {                                        // your last three seconds beside the paintings that answered them, then the match
+  const s = frozen, { p, o, cuts: q } = s, v = $('print'), k = 1280 / p.W, x = v.getContext('2d'), HOLD = 2.4, col = tint(), base = plate(p, k, col); s.kind = 'clip'; s.playing?.stop(); buttons(); idle(0);
+  try { for (const e of q.list) await bitmap(e.k); } catch { } if (frozen !== s || s.kind !== 'clip') return; v.width = base.width; v.height = base.height; x.imageSmoothingQuality = 'high'; const from = s.end - q.len * 1000;
+  const frame = t => { x.drawImage(base, 0, 0); const over = t >= q.len; let f = null; if (!over) for (const a of s.tape) { if ((a.t - from) / 1000 <= t) f = a; else { f = f || a; break; } } put(x, p, k, p.L, (x, w, h) => x.drawImage(f ? f.c : o.you, 0, 0, w, h)); let e = q.list[0]; for (const a of q.list) if (a.t <= t) e = a; put(x, p, k, p.R, (x, w, h) => { const b = !over && bmp.get(e.k); if (b) lay(x, w, b, e, o.wide); else x.drawImage(o.pic, 0, 0, w, h); }); if (over) { const a = ease(Math.min(1, (t - q.len) / .4)); label(x, p, k, col, p.L, o.who, HOME, false, a); label(x, p, k, col, p.R, ...nameOf(lib[o.k]), true, a); } };
+  const go = tick => { s.playing = run(frame, q.len + HOLD, tick); return s.playing.over; }; frame(0);
+  if (!s.clip) { const arc = $('sendarc'); try { s.clip = await record(v, () => go(f => arc.style.strokeDashoffset = 1 - f)); } catch (e) { console.warn(e); } arc.style.strokeDashoffset = 1; if (frozen !== s) return; if (!s.clip && s.kind === 'clip') { s.kind = 'picture'; picture(); told('No clip here'); return; } buttons(); }
+  while (frozen === s && s.kind === 'clip') { if (!await go()) break; await new Promise(r => setTimeout(r, 500)); }
+}
+function picture() { const s = frozen, v = $('print'); s.kind = 'picture'; s.playing?.stop(); v.width = s.big.width; v.height = s.big.height; v.getContext('2d').drawImage(s.big, 0, 0); buttons(); }
+$('kind').onclick = () => { if (!frozen?.big) return; if (frozen.kind === 'clip') picture(); else clip(); };
+$('send').onclick = async () => { const s = frozen; if (!s?.big) return; idle(0); const film = s.kind === 'clip', b = film ? s.clip : await s.file; if (b && await give(b, 'Painted mirror.' + (film ? b.type.includes('mp4') ? 'mp4' : 'webm' : 'jpg'))) told(phone ? 'Shared' : 'Saved'); };
+$('copy').onclick = async () => { const s = frozen; if (!s?.big) return; idle(0); try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': new Promise(r => s.big.toBlob(r, 'image/png')) })]); $('copyword').textContent = 'Copied'; } catch { $('copyword').textContent = 'Not allowed'; } setTimeout(() => $('copyword').textContent = 'Copy', 1800); };
+$('back').onclick = () => resume();
+for (const t of ['pointermove', 'pointerdown', 'keydown']) addEventListener(t, e => { if (frozen && e.isTrusted) idle(0); }, { passive: true });
+function resume() {                                            // back to the mirror; the print goes to your wall
+  const s = frozen; if (!s) return; frozen = null; idle(0); s.playing?.stop(); s.tape = null; quiet = 0; stir = 1; const printed = document.body.classList.contains('printed'); document.body.classList.remove('still', 'printed'); video?.play().catch(() => { }); lost = performance.now(); log = []; man?.fresh(); arrange(); pile(); lines();
+  if (!printed) return; const f = document.createElement('div'), g = document.createElement('canvas'), [x0, y0, z] = s.at, w = s.p.W * z, r = $('pile').getBoundingClientRect(), o = room.getBoundingClientRect(); f.id = 'fly'; g.width = 640; g.height = Math.round(640 * s.p.H / s.p.W); g.getContext('2d').drawImage(s.big, 0, 0, g.width, g.height); f.style.width = w + 'px'; f.append(g); room.append(f);
+  f.animate([{ transform: `translate(${x0}px,${y0}px)`, opacity: 1 }, { transform: `translate(${r.left - o.left}px,${r.top - o.top + 10}px) scale(${42 / w})`, opacity: 1 }], { duration: calm ? 1 : 560, easing: 'cubic-bezier(.45,0,.2,1)' }).finished.catch(() => { }).then(() => { f.remove(); $('pile').animate([{ scale: 1.18 }, { scale: 1 }], { duration: 320, easing: 'ease-out' }); });
 }
 function pile() { const b = $('pile'), k = kept[0]; b.classList.toggle('off', !k); b.setAttribute('aria-label', `Kept paintings, ${kept.length}`); if (!k) return; let c = b.firstElementChild; if (!c) { c = document.createElement('canvas'); c.width = 126; c.height = Math.round(126 * CH / (600 + 2 * B)); b.append(c); } setTimeout(() => { const t = document.createElement('canvas'), x = c.getContext('2d'); t.width = 300; t.height = 400; t.getContext('2d').drawImage(k.pic, (k.pic.width - 750) / 2, 0, 750, 1000, 0, 0, 300, 400); x.clearRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high'; x.drawImage(framed(t, 456), 0, 0, c.width, c.height); }, c.dataset.on ? 560 : 0); c.dataset.on = 1; }
 
@@ -369,13 +433,7 @@ function openWall() {
 }
 $('wall').addEventListener('close', () => { reelOn?.(); reelOn = null; });
 const css = n => { const d = document.createElement('i'); d.style.color = `var(${n})`; room.append(d); const c = getComputedStyle(d).color; d.remove(); return c; };
-async function savePicture(o) {
-  const q = lib[o.k], w = 1000 * o.wide, b = B * 1.25, m = 130, g = 60, full = 1000 + 2 * b, n = o.you ? 2 : 1, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 2 * m + n * (w + 2 * b) + (n - 1) * g; c.height = m + full + 190;
-  const gr = x.createRadialGradient(c.width / 2, c.height * .25, 0, c.width / 2, c.height * .25, c.width * .9); gr.addColorStop(0, css('--wall')); gr.addColorStop(1, css('--wall2')); x.fillStyle = gr; x.fillRect(0, 0, c.width, c.height);
-  const put = (p, l) => { const t = m - 20; x.save(); x.shadowColor = '#0007'; x.shadowBlur = w * .09; x.shadowOffsetY = w * .055; x.fillStyle = '#3a2817'; x.fillRect(l + 4, t + 4, w + 2 * b - 8, full - 8); x.restore(); x.drawImage(framed(p, full), l, t, w + 2 * b, full); }; if (o.you) put(o.you, m); put(o.pic, m + (n - 1) * (w + 2 * b + g));
-  const fit1 = (t, f, mx) => { x.font = f; while (x.measureText(t).width > mx && t.length > 4) t = t.slice(0, -2).trimEnd() + '…'; return t; }, L = m + (n - 1) * (w + 2 * b + g) + 6, type = '-apple-system,"Helvetica Neue",Arial,sans-serif'; x.fillStyle = css('--ink'); x.fillText(fit1(q.a, `600 30px ${type}`, w), L, m + full + 58); x.fillStyle = css('--dim'); x.fillText(fit1(q.t + (q.y ? ', ' + q.y : ''), `italic 28px ${type}`, w), L, m + full + 98);
-  give(await new Promise(r => c.toBlob(r, 'image/jpeg', .93)), 'Painted mirror.jpg');
-}
+async function savePicture(o) { give(await new Promise(r => printOf(o, 1.25).toBlob(r, 'image/jpeg', .93)), 'Painted mirror.jpg'); }
 async function saveFilm(F, b) {
   if (b.dataset.p) return; const type = ['video/mp4;codecs=avc1.640028', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(t => window.MediaRecorder?.isTypeSupported(t)); if (!type) { $('foot').textContent = 'This browser can’t make films. Try Safari or Chrome.'; return; }
   b.dataset.p = 1; $('foot').textContent = 'Making the film. Keep this page open.'; reelOn?.();
@@ -388,29 +446,30 @@ async function saveFilm(F, b) {
   } catch { delete b.dataset.p; $('foot').textContent = 'The film couldn’t be made in this browser.'; }
 }
 async function give(blob, name) {                              // the phone's own share sheet can save to Photos; elsewhere it downloads
-  const f = new File([blob], name, { type: blob.type }); if (phone && navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e?.name === 'AbortError') return; } }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); $('foot').textContent = 'Saved to your downloads.';
+  const f = new File([blob], name, { type: blob.type }); if (phone && navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); return true; } catch (e) { if (e?.name === 'AbortError') return false; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); $('foot').textContent = 'Saved to your downloads.'; return true;
 }
 
 // ---------- controls
 let first = true, man, boot = 0, reelK = [];                                              // when the first painting appears, the mannequin steps aside into its own small picture
 function setMode(m) { mode = m; rank = 0; deck = null; if (m !== 'show' && painter) { painter = null; paint(); } if (man) { man.canvas.hidden = m === 'cam' || m === 'photo'; man.fresh(); } if (m !== 'photo') $('photoview').hidden = true; $('next').classList.toggle('off', m !== 'photo' && m !== 'pose'); $('you').classList.toggle('free', m === 'cam' || m === 'photo'); if (m === 'show') t0 = performance.now(); viewWord(); if (first && m !== 'load') { first = false; if (!man) Object.assign(A.you, { x: A.paint.x, y: A.paint.y, s: A.paint.s, o: 1 }); } arrange(); }
-const viewWord = () => { icon($('view'), view === 'large' ? 'split' : 'large'); $('viewword').textContent = view === 'large' ? 'Side by side' : 'Large'; };
+const viewWord = () => { icon($('copy'), 'copy'); icon($('view'), view === 'large' ? 'split' : 'large'); $('viewword').textContent = view === 'large' ? 'Side by side' : 'Large'; };
 function look(v) { view = v; viewWord(); arrange(); store.set('mirror-view', v); }
 function back() { shape(TALL); from = U?.kind === 'body' && U.P.length === 1 && U.P[0].every(p => p[2] > .4) ? U.P[0] : null; if (!from) U = one(reel[0]); setMode('show'); state('off'); say(hint); }
 const another = () => { if (!U) return; deck ??= matches(); if (!deck.length) return; rank = (rank + 1) % Math.min(40, deck.length); cut(deck[rank][1], deck[rank][2]); };
-$('go').onclick = () => stream ? keep() : startCam(); $('side').onclick = () => stream ? stopCam() : mode === 'photo' && back(); $('view').onclick = () => look(view === 'large' ? 'split' : 'large'); $('next').onclick = another; $('pile').onclick = openWall; $('shut').onclick = () => $('wall').close();
-addEventListener('keydown', e => { if ($('wall').open || e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'v') $('view').click(); else if (e.key === 'ArrowRight' && (mode === 'photo' || mode === 'pose')) another(); else if (e.key === 'k' && mode !== 'load') keep(); else if (e.key === 'Escape' && (stream || mode === 'photo' || mode === 'pose')) stream ? stopCam() : back(); });
+$('go').onclick = () => stream || mode === 'photo' ? keep() : startCam(); $('side').onclick = () => stream ? stopCam() : mode === 'photo' && back(); $('view').onclick = () => look(view === 'large' ? 'split' : 'large'); $('next').onclick = another; $('pile').onclick = openWall; $('shut').onclick = () => $('wall').close();
+addEventListener('keydown', e => { if ($('wall').open || e.metaKey || e.ctrlKey || e.altKey) return; if (frozen) { if (e.key === 'Escape' || e.key === 'k') resume(); return; } if (e.key === 'v') $('view').click(); else if (e.key === 'ArrowRight' && (mode === 'photo' || mode === 'pose')) another(); else if (e.key === 'k' && mode !== 'load') keep(); else if (e.key === 'Escape' && (stream || mode === 'photo' || mode === 'pose')) stream ? stopCam() : back(); });
 $('row').addEventListener('keydown', e => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d && e.target === $('row')) { e.preventDefault(); $('row').scrollBy({ left: d * innerWidth * .6, behavior: 'smooth' }); } });
 if (document.fullscreenEnabled) { $('full').hidden = false; $('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => { $('full').hidden = true; }); }
 const shade = () => { ink = css('--ink'); man?.fresh(); lines(); }; addEventListener('themechange', shade);
 
 // ---------- hang the paintings: a first room at once; after that, whatever suits the pose jumps the queue
-const groups = { face: [] }, asking = [], line = [], arrivals = []; let ready = 0, base = [], wake = () => { }; const most = phone ? 700 : 2600;
+const groups = { face: [] }, asking = [], line = [], arrivals = []; let ready = 0, base = [], wake = () => { }, asked0 = 0, quota = 48; const most = phone ? 700 : 2600;
 const file = k => `p/${lib[k].i}.webp`;
 async function fetchOne(k) { asking[k] = 1; try { const r = await fetch(file(k)); if (!r.ok) throw 0; blobs[k] = await r.blob(); asking[k] = 2; ready++; } catch { asking[k] = 0; await new Promise(r => setTimeout(r, 1500)); } for (const f of arrivals.splice(0)) f(); }
 const send = k => { if (asking[k] || ready >= most) return; const i = line.indexOf(k); if (i >= 0) line.splice(i, 1); line.push(k); if (line.length > 36) line.shift(); wake(); };
-async function porter() { for (; ;) { let k = line.pop(); while (k === undefined && base.length) { k = base.shift(); if (asking[k]) k = undefined; } if (k === undefined || ready >= most) { await new Promise(r => { const w = wake; wake = () => { w(); r(); }; }); continue; } if (!asking[k]) await fetchOne(k); } }
+async function porter() { for (; ;) { let k = line.pop(); while (k === undefined && base.length && asked0 < quota) { k = base.shift(); if (asking[k]) k = undefined; else asked0++; } if (k === undefined || ready >= most) { await new Promise(r => { const w = wake; wake = () => { w(); r(); }; }); continue; } if (!asking[k]) await fetchOne(k); } }
+function engage() { if (quota < 1e6) { quota = 1e9; for (let i = 0; i < 6; i++) wake(); } }   // somebody is here: now fetch a wide choice of paintings
 async function settle() { for (let i = 0, t = performance.now(); i < 4 && performance.now() - t < 5000; i++) { matches(); const need = wish.slice(0, 8).filter(k => asking[k] !== 2); if (!need.length || ready >= most) return; while (need.some(k => asking[k] !== 2) && performance.now() - t < 5000) await new Promise(r => { arrivals.push(r); setTimeout(r, 400); }); } }   // for a pose that holds still: wait a moment for the closest paintings of all
 async function hang() {
   const d = await (await fetch('paintings.json')).json(), head = d.shift(); face = head.face; come = .3;
@@ -419,7 +478,7 @@ async function hang() {
     if (r.e) { o.kind = 'face'; o.e = { x: r.e[0], y: r.e[1], tall: r.e[2] }; o.z = r.e.slice(3).map((v, i) => clamp((v / 1000 - (i < 3 ? 0 : face.mean[i])) / face.sd[i], -3.2, 3.2)); groups.face.push(k); }
     else { o.kind = 'body'; o.P = []; for (let n = 0; n < r.p.length; n += 39) { const p = []; for (let i = n; i < n + 39; i += 3) p.push([r.p[i], r.p[i + 1], r.p[i + 2] / 9]); o.P.push(p); } o.F = o.P.map(p => Float32Array.from(feat(p))); (groups[o.P.length] ??= []).push(k); } return o;
   });
-  reelK = head.reel; reel = head.reel.map(k => still(lib[k].P[0])); let n = 0; await Promise.all(head.reel.slice(0, 4).map(k => fetchOne(k).then(() => come = .3 + .68 * ++n / 4))); await bitmap(head.reel[0]); come = 1;
+  pack(); reelK = head.reel; reel = head.reel.map(k => stance(lib[k].P[0])); let n = 0; await Promise.all(head.reel.slice(0, 4).map(k => fetchOne(k).then(() => come = .3 + .68 * ++n / 4))); await bitmap(head.reel[0]); come = 1;
   base = navigator.connection?.saveData ? head.base.slice(0, 60) : head.base.slice(); for (let i = 0; i < 6; i++) porter();
 }
 // ---------- the opening: the wooden man walks in, the frames go up, and he jumps into his own
@@ -428,7 +487,7 @@ function hangUp() {                                            // both frames dr
   if (hung) return; hung = true; placed = false; arrange(); document.body.classList.remove('dawn'); for (const n of ['paint', 'you']) { $(n).classList.add('hang'); $(n).addEventListener('animationend', () => $(n).classList.remove('hang'), { once: true }); }
 }
 async function landed() {                                      // he is in: the frame swings, he takes his first pose, and that painting gets painted
-  first = false; $('youglass').prepend(man.canvas); A.you.vr = calm ? 0 : (A.you.tx > room.clientWidth / 2 ? 1 : -1) * 62; A.you.still = false; document.body.classList.remove('acting'); from = null; U = one(reel[0]); if (!calm) painter = brush(W, (x, w) => lay(x, w, cur.b, cur)); setMode('show'); await cut(reelK[0], null); if (calm) say(hint);
+  first = false; $('youglass').prepend(man.canvas); A.you.vr = calm ? 0 : (A.you.tx > room.clientWidth / 2 ? 1 : -1) * 62; A.you.still = false; document.body.classList.remove('acting'); from = null; U = one(reel[0]); if (!calm) painter = brush(W, (x, w) => lay(x, w, cur.b, cur)); setMode('show'); await cut(reelK[0], null); if (calm) { say(hint); setTimeout(warmUp, 1200); }
 }
 const scene = {
   size: () => [room.clientWidth, room.clientHeight], ready: here, hang: hangUp, land: () => { landed(); },
@@ -446,11 +505,11 @@ for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => man?.actin
 let was = 0;
 function loop(now) {
   const dt = Math.min(.05, (now - was) / 1000 || .016); was = now;
-  if (document.visibilityState === 'visible') { move(dt); if (held >= 0 && grip < 1) grip = Math.min(1, grip + dt * 7); if (!$('wall').open) { if (mode === 'load') enter(now, dt); else if (mode === 'show' && held < 0) { dance(now); lines(); if (!painter) choose(); } else if (mode === 'cam') see(now); } if (painter && cur && painter.frame(pc, now)) { painter = null; if (mode === 'show') say(hint); } man?.tick(now, W); }
+  if (document.visibilityState === 'visible') { move(dt); if (held >= 0 && grip < 1) grip = Math.min(1, grip + dt * 7); if (!$('wall').open && !frozen) { if (mode === 'load') enter(now, dt); else if (mode === 'show' && held < 0) { dance(now); lines(); if (!painter) choose(); } else if (mode === 'cam') see(now); } if (painter && cur && painter.frame(pc, now)) { painter = null; if (mode === 'show') say(hint); setTimeout(warmUp, 1200); } man?.tick(now, W); }
   requestAnimationFrame(loop);
 }
 if (store.get('mirror-view') === 'split') view = 'split';
 dress(); state('off'); shade(); setMode('load'); new ResizeObserver(arrange).observe(room); requestAnimationFrame(loop); fetch('walk.json').then(r => r.json()).then(w => WALK = w);
 if (!navigator.mediaDevices?.getUserMedia) { blind(); state('off'); }
 hang().catch(() => { if (!ready) say('The paintings couldn’t be loaded. Try reloading the page.'); });
-window.__mirror = { get man() { return man; }, get painter() { return painter; }, get U() { return U; }, set U(v) { U = v; }, get cur() { return cur; }, get mode() { return mode; }, get log() { return log; }, get ready() { return ready; }, get lib() { return lib; }, get near() { return near; }, get count() { return count; }, matches, choose, lines, keep, openWall, look, settle, setMode, groups, A };
+window.__mirror = { get man() { return man; }, get painter() { return painter; }, get still() { return frozen; }, get tape() { return tape; }, get seer() { return seer; }, get ways() { return ways; }, resume, clip, get U() { return U; }, set U(v) { U = v; }, get cur() { return cur; }, get mode() { return mode; }, get log() { return log; }, get ready() { return ready; }, get lib() { return lib; }, get near() { return near; }, get count() { return count; }, matches, choose, lines, keep, openWall, look, settle, setMode, groups, A };

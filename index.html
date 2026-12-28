@@ -9,7 +9,7 @@
 <script src="theme.js"></script>
 <meta property="og:title" content="Painted mirror"><meta property="og:description" content="Make a face or strike a pose, and a painting answers."><meta property="og:type" content="website"><meta property="og:image" content="https://painted-mirror.vercel.app/share.jpg"><meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon.png">
-<link rel="preload" href="paintings.json" as="fetch" crossorigin><link rel="preload" href="walk.json" as="fetch" crossorigin><link rel="preload" href="mannequin.bin" as="fetch" crossorigin><link rel="modulepreload" href="stage.js"><link rel="modulepreload" href="mannequin.js"><link rel="stylesheet" href="style.css">
+<link rel="preload" href="paintings.json" as="fetch" crossorigin><link rel="preload" href="walk.json" as="fetch" crossorigin><link rel="preload" href="mannequin.bin" as="fetch" crossorigin><link rel="modulepreload" href="stage.js"><link rel="modulepreload" href="moment.js"><link rel="modulepreload" href="frame.js"><link rel="modulepreload" href="mannequin.js"><link rel="stylesheet" href="style.css">
 </head>
 <body class="dawn acting"><header><h1>Painted mirror</h1><a href="about">About</a><button id="theme"></button><button id="full" hidden aria-label="Full screen" title="Full screen"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></header>
 <main id="room" data-cam="off">
@@ -17,12 +17,20 @@
  <div class="card" id="you"><div class="frame"><i></i></div><div class="glass" id="youglass"><canvas id="photoview" hidden></canvas><canvas id="youlines" class="hands" aria-hidden="true"></canvas></div></div>
  <a id="cap" target="_blank" rel="noopener" style="opacity:0"><b id="who"></b><span><i id="what"></i><em id="when" style="font-style:normal"></em></span></a>
  <div id="say" role="status"></div>
- <div id="bar">
+ <div id="bar" class="bar">
   <div class="slot"><button class="key off" id="pile" aria-label="Kept paintings"></button><i class="l">Kept</i></div>
   <div class="slot"><button class="key" id="side"></button><input type="file" accept="image/*" id="photo" aria-label="Upload a photo" title="Upload a photo"><i class="l" id="sideword">Upload</i></div>
   <div class="slot"><button id="go"><span class="disc"></span><svg class="halo" viewBox="0 0 68 68"><circle id="arc" cx="34" cy="34" r="32" pathLength="1" stroke-dasharray="1" stroke-dashoffset="0"/></svg><svg class="i" viewBox="0 0 24 24"><path d="M3 8.5A1.5 1.5 0 0 1 4.5 7H7l1.6-2.5h6.8L17 7h2.5A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><circle cx="12" cy="12.7" r="3.6"/></svg></button><input type="file" accept="image/*" capture="user" id="snap" aria-label="Take a photo" title="Take a photo" hidden><i class="l" id="goword">Camera</i></div>
   <div class="slot"><button class="key" id="view"></button><i class="l" id="viewword"></i></div>
   <div class="slot"><button class="key off" id="next" aria-label="Another match"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button><i class="l">Next</i></div>
+ </div>
+ <div id="moment" role="group" aria-label="Your picture"><canvas id="print" role="img" aria-label="You and the painting, side by side"></canvas>
+  <div class="bar">
+   <div class="slot"><button class="key" id="back" aria-label="Back to the mirror"><svg class="halo" viewBox="0 0 48 48"><circle id="backarc" cx="24" cy="24" r="22.500" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/></svg><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><i class="l">Back</i></div>
+   <div class="slot"><button id="send"></button><svg class="halo" viewBox="0 0 68 68"><circle id="sendarc" cx="34" cy="34" r="32" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/></svg><i class="l" id="sendword"></i></div>
+   <div class="slot" id="kindslot"><button class="key" id="kind"></button><i class="l" id="kindword"></i></div>
+   <div class="slot" id="copyslot"><button class="key" id="copy" aria-label="Copy the picture"></button><i class="l" id="copyword">Copy</i></div>
+  </div>
  </div>
  <p id="credit">Made with ♥️ by Jack &amp; Mateus</p>
 </main>
