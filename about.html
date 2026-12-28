@@ -23,6 +23,14 @@ h1{font-size:34px;line-height:1.15;letter-spacing:-.022em;font-weight:600;margin
 h2{font-size:20px;letter-spacing:-.01em;font-weight:600;margin:46px 0 8px}
 p{margin:0 0 14px;text-wrap:pretty}
 ul{list-style:none;margin:0;padding:0}li{padding:4px 0}li a{text-decoration-color:color-mix(in srgb,var(--dim) 45%,transparent)}
+#ice-cream{margin:34px 0 0;border-radius:26px;background:var(--field);box-shadow:0 0 0 1px var(--line),0 18px 40px -26px #0006;overflow:hidden;scroll-margin:24px}
+.row{display:flex;align-items:center;gap:26px;padding:24px 28px 24px 22px}.say{flex:1}#ice-cream h2{margin:0 0 14px;font-size:22px}
+#cone-art{flex:none;width:122px;padding:0;border:0;background:none;cursor:pointer;touch-action:manipulation}#cone-art svg{display:block;width:100%;overflow:visible;transform-origin:50% 96%;transition:rotate .5s cubic-bezier(.3,1.8,.5,1)}#cone-art:hover svg{rotate:-3deg}#cone-art:active svg{rotate:3deg}
+.s{transform-origin:70px 90px;opacity:0;translate:0 -46px;scale:.9;transition:translate .22s ease-in,opacity .18s,scale .2s}[data-n="1"] .s1,[data-n="2"] .s1,[data-n="2"] .s2,[data-n="3"] .s{opacity:1;translate:0 0;scale:1;transition:translate .55s cubic-bezier(.3,1.7,.45,1),opacity .12s,scale .55s cubic-bezier(.3,1.9,.45,1)}
+fieldset{border:0;margin:0 0 16px;padding:0;display:flex;gap:8px}legend{font-size:15px;color:var(--dim);padding:0;margin:0 0 8px}label{position:relative;cursor:pointer}label input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}label span{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--line);font-weight:600;transition:scale .3s cubic-bezier(.3,1.7,.5,1)}label input:checked+span{background:var(--ink);color:var(--wall);box-shadow:none;scale:1.06}label input:focus-visible+span{outline:2px solid var(--ink);outline-offset:3px}
+.pay{display:inline-flex;align-items:center;min-height:48px;padding:0 24px;border-radius:24px;background:var(--ink);color:var(--wall);font-weight:600;text-decoration:none;transition:scale .3s cubic-bezier(.3,1.6,.5,1)}.pay:active{scale:.96}
+.paying .pay{display:none}.paying #till{min-height:420px;padding:0 0 12px;background:#fff}.done fieldset,.done .pay{display:none}#ice-cream.done h2{margin:0}
+@media(max-width:430px){.row{gap:16px;padding:20px 18px 20px 14px}#cone-art{width:98px}#ice-cream h2{font-size:20px}}@media(prefers-reduced-motion:reduce){.s,#cone-art svg,label span,.pay{transition:none!important}}
 .sign{margin:26px 0 0}.fine{color:var(--dim);font-size:15px;margin:46px 0 0}
 </style>
 <script>
@@ -37,7 +45,16 @@ ul{list-style:none;margin:0;padding:0}li{padding:4px 0}li a{text-decoration-colo
  <p>This was a fun weekend project with my nephew, made over one Christmas break afternoon. The idea is simple: you look in the mirror, and a painting looks back.</p>
  <p>Try a big smile. Try a grumpy face. Take a step back and strike a pose, or squeeze a friend in next to you. Somewhere in a couple thousand paintings, somebody did it first. Hold still when you like the match, and the two of you become a picture you can send.</p>
  <p class="sign">Made with ♥️ by Jack &amp; Mateus</p>
- <p><a href="https://buy.stripe.com/cNiaEY2pp7BL8Bp5vv8bS00" target="_blank" rel="noopener">Get Mateus an ice cream 🍦</a></p>
+ <section id="ice-cream" aria-label="Buy us an ice cream">
+  <div class="row"><button id="cone-art" type="button" data-n="2" aria-label="Add a scoop"><svg viewBox="0 0 140 214" aria-hidden="true"><defs><pattern id="waffle" width="13" height="13" patternUnits="userSpaceOnUse" patternTransform="rotate(38)"><path d="M0 0H13M0 0V13" stroke="#b9772f" stroke-width="2.6"/></pattern></defs><path d="M39 110H101L74 205Q70 212 66 205Z" fill="#dc9c55"/><path d="M39 110H101L74 205Q70 212 66 205Z" fill="url(#waffle)"/><rect x="35" y="102" width="70" height="14" rx="7" fill="#cd8a42"/><g class="s s1"><path d="M36 96a34 34 0 0 1 68 0c0 11.6 -3.4 15.0 -10.2 15.0s-6.1 -5.4 -12.2 -5.4s-5.4 11.6 -12.9 11.6s-6.1 -8.8 -12.2 -8.8s-4.1 6.1 -10.9 6.1s-9.5 -7.5 -9.5 -18.4z" fill="#f1a5b2"/><path d="M47.6 91.9a23.1 23.1 0 0 1 14.3 -17.7" fill="none" stroke="#f9ccd4" stroke-width="5" stroke-linecap="round"/></g><g class="s s2"><path d="M39 60a31 31 0 0 1 62 0c0 10.5 -3.1 13.6 -9.3 13.6s-5.6 -5.0 -11.2 -5.0s-5.0 10.5 -11.8 10.5s-5.6 -8.1 -11.2 -8.1s-3.7 5.6 -9.9 5.6s-8.7 -6.8 -8.7 -16.7z" fill="#f5dfa6"/><path d="M49.5 56.3a21.1 21.1 0 0 1 13.0 -16.1" fill="none" stroke="#fdf2d3" stroke-width="5" stroke-linecap="round"/></g><g class="s s3"><path d="M43 28a27 27 0 0 1 54 0c0 9.2 -2.7 11.9 -8.1 11.9s-4.9 -4.3 -9.7 -4.3s-4.3 9.2 -10.3 9.2s-4.9 -7.0 -9.7 -7.0s-3.2 4.9 -8.6 4.9s-7.6 -5.9 -7.6 -14.6z" fill="#b4d09b"/><path d="M52.2 24.8a18.4 18.4 0 0 1 11.3 -14.0" fill="none" stroke="#d7e7c8" stroke-width="5" stroke-linecap="round"/></g></svg></button>
+   <div class="say">
+    <h2 id="scoop-word">Buy us an ice cream</h2>
+    <fieldset><legend>How many scoops?</legend><label><input type="radio" name="scoops" value="1"><span>1</span></label><label><input type="radio" name="scoops" value="2" checked><span>2</span></label><label><input type="radio" name="scoops" value="3"><span>3</span></label></fieldset>
+    <a id="scoop-pay" class="pay" href="https://buy.stripe.com/9B6fZiaVVf4dcRF7DD8bS02" target="_blank" rel="noopener">Two scoops · $6</a>
+   </div>
+  </div>
+  <div id="till"></div>
+ </section>
  <h2>Where the paintings come from</h2>
  <ul>
   <li><a href="https://www.nga.gov">National Gallery of Art</a></li>
@@ -48,5 +65,6 @@ ul{list-style:none;margin:0;padding:0}li{padding:4px 0}li a{text-decoration-colo
  </ul>
  <p class="fine">Your camera and photos never leave your device. We only count visits, without cookies.</p>
 </main>
+<script type="module" src="scoop.js"></script>
 </body>
 </html>
