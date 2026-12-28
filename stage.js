@@ -31,7 +31,7 @@ export async function stage(phone, plain) {
   // ---------- the opening. o: size() mark() goal() ready() hang() land() still()
   function open(o) { late = true; act = { o, n: 0, film, on: 0, hung: false, landed: false, last: 0, skip: false }; }
   function begin(s, w) {                                       // start him just outside the page, however wide it is
-    const { mx, u, flip } = s.M, x0 = -(flip ? w - mx : mx) / u - 1.9; let n = 0; while (n < A.go && A.root[2 * n] < x0) n++; s.n = n; side = flip ? -1 : 1; s.on = 1;
+    const { mx, u, flip } = s.M, x0 = -(flip ? w - mx : mx) / u - 1.45; let n = 0; while (n < A.go && A.root[2 * n] < x0) n++; s.n = n; side = flip ? -1 : 1; s.on = 1;
     if (s.film) s.film.seek(n / FPS + .002).then(() => s.film.video.play()).then(() => { s.on = 2; }, () => { s.film = null; film?.end(); film = null; s.on = 2; }); else s.on = 2;
   }
   function play(now) {
