@@ -2,7 +2,7 @@
 // Where the film cannot play, the same performance is drawn live from the same movements
 import { load, Mannequin, V, clamp, lift, blend, lowest, ease } from './mannequin.js';
 import { reel } from './film.js';
-const FILM = false;                                            // the rendered film joins as soon as it is finished; until then the same acting is drawn live
+const FILM = true;                                             // set to false to always draw the walk-in live
 const { cos, sin, min, max, sqrt } = Math, T = .21, FLOOR = .965, TILT = .17, VIEW = 5.3, DIST = 110 / 36 * VIEW;
 const spot = (x, y, z) => { const k = DIST / (DIST - y * sin(TILT) - z * cos(TILT)); return [.5 + x * k / VIEW, .5 - (y * cos(TILT) - z * sin(TILT)) * k / VIEW]; };      // a point, measured from the middle of his window, to its place in that window
 const SOLE = spot(-.75, -2.03, 0), HIPS = spot(-.35, .25, 0);  // what the camera kept still: the floor under him, and in the air his hips
@@ -16,14 +16,13 @@ const mirrored = J => { const K = {}; for (const k in J) { const o = k.endsWith(
 export async function stage(phone, plain) {
   const canvas = document.createElement('canvas'); canvas.id = 'man'; canvas.setAttribute('aria-hidden', 'true'); const line = navigator.connection, thin = !!line && (line.saveData || /2g|3g/.test(line.effectiveType || ''));
   let film = null, late = false;
-  const [geo, A] = await Promise.all([load('mannequin.bin'), acting()]), m = new Mannequin(canvas, geo, phone ? 4 : 6), night = () => document.documentElement.dusk ?? 0, N = A.n, FPS = A.fps, HANG = A.thud - 4;
-  let act = null, down = null, want = null, dirty = false, seen = null, slow = 0, fine = 1, prev = 0, side = 1, box = [0, 0];
+  const [geo, A] = await Promise.all([load('mannequin.bin'), acting()]);
   // the film is fetched once everything else is here, and only if this line brings it in about a second; otherwise the same performance is drawn live, at once
-  if (FILM && !plain && !thin) {
-    const stop = new AbortController(), t0 = performance.now(); let got = 0, all = 1, tell = () => { }, over = false;
-    const coming = reel(phone ? 'walk-in-s.mp4' : 'walk-in.mp4', stop.signal, (n, m) => { got = n; all = m; tell(); }).then(f => { if (late) f.end(); else film = f; }).catch(e => { if (e?.name !== 'AbortError') console.warn(e); }).finally(() => { over = true; tell(); });
-    while (!over) { await new Promise(r => { tell = r; setTimeout(r, 120); }); const t = performance.now() - t0, left = got ? t * (all - got) / got : 1e4; if (!over && (t > 2200 || (t > 260 && got < all && t + left > 1700))) { late = true; stop.abort(); break; } }
-  }
+  const stop = new AbortController(); let got = 0, all = 1, over = !FILM || plain || thin, tell = () => { };
+  if (!over) reel(phone ? 'walk-in-s.mp4' : 'walk-in.mp4', stop.signal, (n, m) => { got = n; all = m; tell(); }).then(f => { if (late) f.end(); else film = f; }).catch(e => { if (e?.name !== 'AbortError') console.warn(e); }).finally(() => { over = true; tell(); });
+  const m = new Mannequin(canvas, geo, phone ? 4 : 6), night = () => document.documentElement.dusk ?? 0, N = A.n, FPS = A.fps, HANG = A.thud - 4;
+  let act = null, down = null, want = null, dirty = false, seen = null, slow = 0, fine = 1, prev = 0, side = 1, box = [0, 0];
+  for (const t0 = performance.now(); !over;) { await new Promise(r => { tell = r; setTimeout(r, 120); }); const t = performance.now() - t0, left = got ? t * (all - got) / got : 1e4; if (!over && (t > 2200 || (t > 260 && got < all && t + left > 1700))) { late = over = true; stop.abort(); } }
   const put = (J, px, py, u, floor, shade) => { m.view(J.h.x - (px - m.w / 2) / u, J.h.y - (J.h.z * sin(.1) + (m.h / 2 - py) / u) / cos(.1), u, .1); m.pose(J); m.light(J.h, floor, shade * (1 + .5 * night()), side); m.draw(); };      // his hips at a point of the canvas, one torso being u pixels long
   function strike(n) {                                         // one moment of the performance, on the live figure
     const i = clamp(Math.floor(n), 0, N - 1), j = min(N - 1, i + 1), f = n < A.go && j >= A.go || n < A.land && j >= A.land ? 0 : n - i, c = 348, a = i * c, b = j * c, q = 1 / 32767, g = k => (A.m[a + k] + (A.m[b + k] - A.m[a + k]) * f) * q;
