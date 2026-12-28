@@ -483,22 +483,29 @@ const file = k => `p/${lib[k].i}.webp`;
 async function fetchOne(k) { asking[k] = 1; try { const r = await fetch(file(k)); if (!r.ok) throw 0; blobs[k] = await r.blob(); asking[k] = 2; ready++; } catch { asking[k] = 0; await new Promise(r => setTimeout(r, 1500)); } for (const f of arrivals.splice(0)) f(); }
 const send = k => { if (asking[k] || ready >= most) return; const i = line.indexOf(k); if (i >= 0) line.splice(i, 1); line.push(k); if (line.length > 36) line.shift(); wake(); };
 async function porter() { for (; ;) { let k = line.pop(); while (k === undefined && base.length && asked0 < quota) { k = base.shift(); if (asking[k]) k = undefined; else asked0++; } if (k === undefined || ready >= most) { await new Promise(r => { const w = wake; wake = () => { w(); r(); }; }); continue; } if (!asking[k]) await fetchOne(k); } }
-function engage() { if (quota < 1e6) { quota = 1e9; for (let i = 0; i < 6; i++) wake(); } }   // somebody is here: now fetch a wide choice of paintings
+function engage() { if (quota < 120) { quota = 120; for (let i = 0; i < 6; i++) wake(); } }   // somebody is here: now fetch a wider choice; the closest to what they do are sent for as they do it
 async function settle() { for (let i = 0, t = performance.now(); i < 4 && performance.now() - t < 5000; i++) { matches(); const need = wish.slice(0, 8).filter(k => asking[k] !== 2); if (!need.length || ready >= most) return; while (need.some(k => asking[k] !== 2) && performance.now() - t < 5000) await new Promise(r => { arrivals.push(r); setTimeout(r, 400); }); } }   // for a pose that holds still: wait a moment for the closest paintings of all
 const got = async (u, as) => { for (let i = 0; ; i++) try { const r = await fetch(u); if (!r.ok) throw Error(u + ' ' + r.status); return await r[as](); } catch (e) { if (i > 3) throw e; await new Promise(r => setTimeout(r, 700 * 2 ** i)); } };      // a dropped line is worth a few more tries
 const ON = [-1, 0, 1, 1, 2, 3, 4, 1, 2, 7, 8, 9, 10];           // each joint is told as a step from the one before it on the body
 let named = false;
-async function learnNames() { try { const w = await got('words.json', 'json'); lib.forEach((q, k) => { q.a = w.a[k]; q.t = w.t[k]; q.y = w.y[k]; q.c = w.places[w.c[k]]; q.u = w.u[k]; }); } catch (e) { console.warn(e); } named = true; if (cur && $('cap').classList.contains('away')) caption(); }      // painters, titles and years follow once the first paintings are here
-async function hang() {                                       // the figure comes first; the paintings load while he walks
-  const B = await got('index.bin', 'arrayBuffer'), h = new DataView(B).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(B, 4, h))), N = head.n, id = new Uint8Array(B, 4 + h, 5 * N), at = 4 + h + 5 * N, half = (B.byteLength - at) / 2, lo = new Uint8Array(B, at, half), hi = new Uint8Array(B, at + half, half); face = head.face; come = .3;
+function take(B) {                                             // unpack one part of the list and put it behind what is already here
+  const h = new DataView(B).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(B, 4, h))), N = head.n, id = new Uint8Array(B, 4 + h, 5 * N), at = 4 + h + 5 * N, half = (B.byteLength - at) / 2, lo = new Uint8Array(B, at, half), hi = new Uint8Array(B, at + half, half), k0 = lib.length; if (head.face) { face = head.face; style = head.look; }
   let o = 0; const next = () => { const v = lo[o] | hi[o++] << 8; return v & 1 ? -(v + 1 >> 1) : v >> 1; }, hex = v => v.toString(16).padStart(2, '0'), run = n => Int32Array.from({ length: n }, next), w = run(N), l = run(N), many = run(N), E = Array.from({ length: 16 }, () => run(head.faces)), Q = [];      // one kind of number after another: packed that way they travel in a third of the space
   for (let j = 0; j < 13; j++) for (let c = 0; c < 3; c++) { const a = run(head.figures), p = c < 2 && j ? Q[ON[j] * 3 + c] : null; if (p) for (let i = 0; i < a.length; i++) a[i] += p[i]; Q.push(a); }
-  const K = Array.from({ length: 24 }, () => run(head.faces)); style = head.look; let e = 0, f = 0; lib = Array.from({ length: N }, (_, k) => {
-    const o = { i: Array.from(id.subarray(5 * k, 5 * k + 5), hex).join(''), a: '', t: '', y: '', c: '', u: '', l: l[k] / 1000, w: w[k], h: 1000 };
-    if (!many[k]) { o.kind = 'face'; o.e = { x: E[0][e], y: E[1][e], tall: E[2][e] }; o.z = E.slice(3).map((v, i) => clamp((v[e] / 1000 - (i < 3 ? 0 : face.mean[i])) / face.sd[i], -3.2, 3.2)); o.look = K.map(v => v[e] / 25); e++; groups.face.push(k); }
-    else { o.kind = 'body'; o.P = []; for (let n = 0; n < many[k]; n++, f++) { const p = []; for (let j = 0; j < 39; j += 3) p.push([Q[j][f], Q[j + 1][f], Q[j + 2][f] / 9]); o.P.push(p); } o.F = o.P.map(p => Float32Array.from(feat(p))); (groups[many[k]] ??= []).push(k); } return o;
-  });
-  pack(); reelK = head.reel; reel = head.reel.map(k => stance(lib[k].P[0])); let n = 0; await Promise.race([staged, new Promise(r => setTimeout(r, 6000))]); await Promise.all(head.reel.slice(0, 4).map(k => fetchOne(k).then(() => come = .3 + .68 * ++n / 4))); await bitmap(head.reel[0]); come = 1; learnNames();
+  const K = Array.from({ length: 24 }, () => run(head.faces)); let e = 0, f = 0; for (let i = 0; i < N; i++) {
+    const k = k0 + i, o = { i: Array.from(id.subarray(5 * i, 5 * i + 5), hex).join(''), a: '', t: '', y: '', c: '', u: '', l: l[i] / 1000, w: w[i], h: 1000 };
+    if (!many[i]) { o.kind = 'face'; o.e = { x: E[0][e], y: E[1][e], tall: E[2][e] }; o.z = E.slice(3).map((v, i) => clamp((v[e] / 1000 - (i < 3 ? 0 : face.mean[i])) / face.sd[i], -3.2, 3.2)); o.look = K.map(v => v[e] / 25); e++; groups.face.push(k); }
+    else { o.kind = 'body'; o.P = []; for (let n = 0; n < many[i]; n++, f++) { const p = []; for (let j = 0; j < 39; j += 3) p.push([Q[j][f], Q[j + 1][f], Q[j + 2][f] / 9]); o.P.push(p); } o.F = o.P.map(p => Float32Array.from(feat(p))); (groups[many[i]] ??= []).push(k); } lib.push(o);
+  } return head;
+}
+function sign(w, k0) { w.a.forEach((a, i) => { const q = lib[k0 + i]; q.a = a; q.t = w.t[i]; q.y = w.y[i]; q.c = w.places[w.c[i]]; q.u = w.u[i]; }); }
+async function theRest(parts) {                              // painters, titles and years follow once the first paintings are here, and then the rest of the collection, one part at a time
+  try { sign(await got('words.json', 'json'), 0); } catch (e) { console.warn(e); } named = true; if (cur && $('cap').classList.contains('away')) caption();
+  for (let n = 1; n <= parts; n++) try { const [w, B] = await Promise.all([got(`words-${n}.json`, 'json'), got(`more-${n}.bin`, 'arrayBuffer')]); while (mode === 'load') await new Promise(r => setTimeout(r, 500)); await new Promise(r => (window.requestIdleCallback || setTimeout)(r, { timeout: 1500 })); const k0 = lib.length; take(B); sign(w, k0); pack(); } catch (e) { console.warn(e); break; }
+}
+async function hang() {                                       // the figure comes first; the paintings load while he walks
+  const B = await got('index.bin', 'arrayBuffer'); lib = []; const head = take(B); come = .3;
+  pack(); reelK = head.reel; reel = head.reel.map(k => stance(lib[k].P[0])); let n = 0; await Promise.race([staged, new Promise(r => setTimeout(r, 6000))]); await Promise.all(head.reel.slice(0, 4).map(k => fetchOne(k).then(() => come = .3 + .68 * ++n / 4))); await bitmap(head.reel[0]); come = 1; theRest(head.more || 0);
   base = navigator.connection?.saveData ? head.base.slice(0, 60) : head.base.slice(); for (let i = 0; i < 6; i++) porter();
 }
 // ---------- the opening: the wooden man walks in, the frames go up, and he jumps into his own
