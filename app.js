@@ -1,5 +1,7 @@
 import { readFace, mirrorFace, WEIGHT, LINES } from './face.js';
 import { mannequin } from './figure.js';
+import { brush } from './brush.js';
+import { framed, B, TALLCARD } from './frame.js';
 const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, phone = matchMedia('(pointer:coarse)').matches;
 const pic = $('pic'), lin = $('lines'), yol = $('youlines'), pc = pic.getContext('2d'), room = $('room'), H = 1, TALL = .75; let W = TALL;      // the mirror in its own units: 3 wide and 4 tall for one person, square for several
 // joints: 0 nose, then left/right pairs: 1 2 shoulders, 3 4 elbows, 5 6 wrists, 7 8 hips, 9 10 knees, 11 12 ankles
@@ -80,7 +82,8 @@ function lay(x, w, b, q, wide = W) {                          // draw one placed
   if (g < 1) { x.globalAlpha = 1 - g; x.fillStyle = '#000'; x.fillRect(0, 0, w, u); } else if (g > 1.01) { x.globalCompositeOperation = 'lighter'; x.globalAlpha = Math.min(1, g - 1); x.drawImage(b, ...a); }
   x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
 }
-const paint = () => cur && lay(pc, pic.width, cur.b, cur);
+let painter = null;                                            // the first painting is painted in front of you; after that they cut
+const paint = () => { if (!cur) return; if (painter) painter.again(); else lay(pc, pic.width, cur.b, cur); };
 let asked = 0, capT = 0;
 async function cut(k, sw) {                                   // hard cut
   const n = ++asked; let b; try { b = await bitmap(k); } catch { blobs[k] = null; return; } if ((n !== asked && cur) || !U) return;
@@ -115,8 +118,8 @@ const wooden = (c, x, dx = 0) => { const u = c.height; mannequin(x, U.P[0].map(p
 function lines() {                                             // the mannequin stands in the empty frame; over a painting there are only handles, so that nothing covers it
   for (const c of [lin, yol]) {
     const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); if (!U) continue;
-    if (c === lin) { if (mode === 'load') wooden(c, x); else if (posing() && view === 'large') handles(x, c.width, U.P[0]); continue; }
-    if (posing()) { if (video) continue; wooden(c, x); if (view === 'split') touch(x, c.width, U.P[0]); }
+    if (c === lin) { if (mode === 'load') { if (man === null) wooden(c, x); } else if (posing() && view === 'large' && !painter) handles(x, c.width, U.P[0]); continue; }
+    if (posing()) { if (video) continue; if (man) man.card(U.P[0], c.width, c.height); else wooden(c, x); if (view === 'split') touch(x, c.width, U.P[0]); }
     else if (view === 'split' && mode !== 'load') { if (U.kind === 'face') features(x, c.width); else U.P.forEach(p => figure(x, c.width, p)); }
   }
 }
@@ -182,41 +185,42 @@ function still(p) { const s = mid(p, 1, 2), h = mid(p, 7, 8), l = Math.hypot(s[0
 function dance(now) { const step = 2100, go = 1150, n = reel.length; if (!n) return; const t = calm ? 0 : Math.max(0, now - t0) / step, j = Math.floor(t), i = j % n, f = calm ? 1 : ease(Math.min(1, (t % 1) * step / go)), a = j === 0 && from ? from : reel[(i + n - 1) % n], b = reel[i]; U = one(a.map((p, q) => [p[0] + (b[q][0] - p[0]) * f, p[1] + (b[q][1] - p[1]) * f, 1])); }
 
 // ---------- two framed cards that move like objects
-const card = () => ({ x: 0, y: 0, s: .1, o: 0, vx: 0, vy: 0, vs: 0, vo: 0, tx: 0, ty: 0, ts: .1, to: 0, still: false }), A = { paint: card(), you: card() }; let corner = [1, 0], placed = false, pull = null;
-const wideCard = () => 800 * W + 40;
+const card = () => ({ x: 0, y: 0, s: .1, o: 0, r: 0, vx: 0, vy: 0, vs: 0, vo: 0, vr: 0, tx: 0, ty: 0, ts: .1, to: 0, still: false }), A = { paint: card(), you: card() }; let corner = [1, 0], placed = false, pull = null;
+const wideCard = () => 800 * W + 2 * B, CH = TALLCARD; let hung = false;   // the frames go up only when there is something to put in them
 function shape(w) {                                            // the frame opens into a square when somebody joins, and closes again when they leave
   if (w === W) return; const d = (w - W) / 2; W = w; dress(); if (cur) { cur.f = { ...cur.f, ux: cur.f.ux + d }; cur.m = place(cur.k, cur.f); } arrange(); paint();
 }
 function dress() { room.style.setProperty('--W', W); $('ring').setAttribute('viewBox', `0 0 ${800 * W} 800`); for (const q of document.querySelectorAll('#ring rect')) q.setAttribute('width', 800 * W - 10); }
 function arrange() {
-  const cd = wideCard(), vw = room.clientWidth, vh = room.clientHeight, safe = parseFloat(getComputedStyle($('bar')).bottom) || 34, top = 46, capH = 54, bar = 68 + safe + 14, gut = Math.max(16, vw * .04), aw = vw - 2 * gut, ah = Math.max(180, vh - top - capH - bar), p = A.paint, y = A.you, has = mode !== 'load';
+  const cd = wideCard(), vw = room.clientWidth, vh = room.clientHeight, safe = parseFloat(getComputedStyle($('bar')).bottom) || 34, top = 46, capH = 54, bar = 68 + safe + 14, gut = Math.max(10, vw * .035), aw = vw - 2 * gut, ah = Math.max(180, vh - top - capH - bar), p = A.paint, y = A.you, has = mode !== 'load' || !!man;
   if (view === 'large') {
-    p.ts = Math.min(aw / cd, ah / 840, 1.3); p.tx = (vw - cd * p.ts) / 2; p.ty = top + (ah - 840 * p.ts) / 2; const s = p.ts * clamp(96 / (cd * p.ts), .29, .36), m = p.ts * 20 + Math.max(8, p.ts * 16);
-    if (has) { y.ts = s; y.tx = corner[0] ? p.tx + cd * p.ts - cd * s - m : p.tx + m; y.ty = corner[1] ? p.ty + 840 * p.ts - 840 * s - m : p.ty + m; y.to = 1; } else { y.ts = .06; y.tx = vw / 2 - 19; y.ty = vh - safe - 60; y.to = 0; }
+    p.ts = Math.min(aw / cd, ah / CH, 1.3); p.tx = (vw - cd * p.ts) / 2; p.ty = top + (ah - CH * p.ts) / 2; const s = p.ts * clamp(104 / (cd * p.ts), .29, .36), m = p.ts * B + Math.max(7, p.ts * 14);
+    if (has) { y.ts = s; y.tx = corner[0] ? p.tx + cd * p.ts - cd * s - m : p.tx + m; y.ty = corner[1] ? p.ty + CH * p.ts - CH * s - m : p.ty + m; y.to = 1; } else { y.ts = .06; y.tx = vw / 2 - 19; y.ty = vh - safe - 60; y.to = 0; }
   } else {
-    const g = clamp(vw * .022, 10, 34), row = Math.min((aw - g) / (2 * cd), ah / 840, 1.15), col = Math.min(aw / cd, (ah - g) / 1680, 1.15); stacked = W > TALL && col > row; p.ts = y.ts = stacked ? col : row; y.to = 1; const w = 2 * cd * p.ts + g, h = 1680 * p.ts + g;
-    if (stacked) { p.tx = y.tx = (vw - cd * p.ts) / 2; y.ty = top + (ah - h) / 2; p.ty = y.ty + 840 * p.ts + g; } else { y.tx = (vw - w) / 2; p.tx = y.tx + cd * p.ts + g; p.ty = y.ty = top + (ah - 840 * p.ts) / 2; }
+    const g = clamp(vw * .022, 10, 34), row = Math.min((aw - g) / (2 * cd), ah / CH, 1.15), col = Math.min(aw / cd, (ah - g) / (2 * CH), 1.15); stacked = W > TALL && col > row; p.ts = y.ts = stacked ? col : row; y.to = 1; const w = 2 * cd * p.ts + g, h = 2 * CH * p.ts + g;
+    if (stacked) { p.tx = y.tx = (vw - cd * p.ts) / 2; y.ty = top + (ah - h) / 2; p.ty = y.ty + CH * p.ts + g; } else { y.tx = (vw - w) / 2; p.tx = y.tx + cd * p.ts + g; p.ty = y.ty = top + (ah - CH * p.ts) / 2; }
   }
-  p.to = 1; for (const c of [p, y]) c.still = false; if (!placed) { placed = true; for (const c of [p, y]) Object.assign(c, { x: c.tx, y: c.ty, s: c.ts, o: c.to }); }
-  const cw = cd * p.ts, wide = cw >= 300 || view === 'large' || stacked; room.dataset.view = view; $('cap').style.transform = `translate(${(wide ? p.tx + 20 * p.ts : y.tx)}px,${p.ty + 840 * p.ts + 13}px)`; $('cap').style.width = (wide ? cw - 40 * p.ts : vw - 2 * y.tx) + 'px';
+  p.to = hung ? 1 : 0; if (!hung) y.to = 0; for (const c of [p, y]) c.still = false; if (!placed) { placed = true; for (const c of [p, y]) Object.assign(c, { x: c.tx, y: c.ty, s: c.ts, o: c.to }); }
+  const cw = cd * p.ts, wide = cw >= 300 || view === 'large' || stacked; room.dataset.view = view; $('cap').style.transform = `translate(${(wide ? p.tx + 3 : y.tx)}px,${p.ty + CH * p.ts + 13}px)`; $('cap').style.width = (wide ? cw - 6 : vw - 2 * y.tx) + 'px';
   const d = Math.min(2, devicePixelRatio || 1), r = Math.max(120, Math.round(800 * W * p.ts * d)), ry = Math.max(120, Math.round(800 * W * (y.to ? y.ts : p.ts) * d)), tall = v => Math.round(v / W);
   if (pic.width !== r || pic.height !== tall(r)) { for (const c of [pic, lin]) { c.width = r; c.height = tall(r); } paint(); } if (yol.width !== ry || yol.height !== tall(ry)) { yol.width = ry; yol.height = tall(ry); } lines(); placeSay();
 }
 let stacked = false;
-function placeSay() { const p = A.paint, y = A.you, cd = wideCard(), both = view === 'split' && !stacked, c = both ? (p.tx + cd * p.ts + y.tx) / 2 : p.tx + cd / 2 * p.ts, above = both && p.ty > 106; $('say').style.transform = `translate(calc(${c}px - 50%),${above ? p.ty - 16 : p.ty + (both ? 30 * p.ts + 8 : 820 * p.ts - 14)}px) translateY(${both && !above ? 0 : -100}%)`; }
+function placeSay() { const p = A.paint, y = A.you, cd = wideCard(), both = view === 'split' && !stacked, c = both ? (p.tx + cd * p.ts + y.tx) / 2 : p.tx + cd / 2 * p.ts, above = both && p.ty > 106; $('say').style.transform = `translate(calc(${c}px - 50%),${above ? p.ty - 16 : p.ty + (both ? B * p.ts + 10 : (CH - B) * p.ts - 14)}px) translateY(${both && !above ? 0 : -100}%)`; }
 function move(dt) {
   for (const n of ['paint', 'you']) {
     const c = A[n]; if (c.still) continue; const k = calm ? 4000 : 230, z = calm ? 130 : 25; let e = 0;
     for (const [a, v, t] of [['x', 'vx', 'tx'], ['y', 'vy', 'ty'], ['s', 'vs', 'ts'], ['o', 'vo', 'to']]) { if (pull && n === 'you' && (a === 'x' || a === 'y')) continue; for (let i = 0; i < 4; i++) { c[v] += ((c[t] - c[a]) * k - c[v] * z) * dt / 4; c[a] += c[v] * dt / 4; } e += Math.abs(c[t] - c[a]) * (a === 's' || a === 'o' ? 600 : 1) + Math.abs(c[v]) * (a === 's' || a === 'o' ? 60 : .1); }
     if (e < .4 && !pull) { c.still = true; for (const [a, t] of [['x', 'tx'], ['y', 'ty'], ['s', 'ts'], ['o', 'to']]) c[a] = c[t]; c.vx = c.vy = c.vs = c.vo = 0; }
-    const el = $(n); el.style.transform = `translate3d(${c.x}px,${c.y}px,0) scale(${Math.max(.01, c.s)})`; el.style.opacity = clamp(c.o, 0, 1); el.style.visibility = c.o < .02 ? 'hidden' : 'visible';
+    if (c.r || c.vr) { for (let i = 0; i < 4; i++) { c.vr += (-c.r * 150 - c.vr * 4.6) * dt / 4; c.r += c.vr * dt / 4; } if (Math.abs(c.r) + Math.abs(c.vr) * .1 < .02) c.r = c.vr = 0; else c.still = false; }
+    const el = $(n), half = wideCard() / 2; el.style.transform = `translate3d(${c.x}px,${c.y}px,0) scale(${Math.max(.01, c.s)})` + (c.r ? ` translate(${half}px,0) rotate(${c.r}deg) translate(${-half}px,0)` : ''); el.style.opacity = clamp(c.o, 0, 1); el.style.visibility = c.o < .02 ? 'hidden' : 'visible';
   }
 }
 {
   const y = $('you'), c = A.you;                              // flick the small picture to any corner; tap it to stand side by side
   y.addEventListener('pointerdown', e => { if (mode === 'load' || held >= 0) return; pull = { x: e.clientX, y: e.clientY, ox: c.x, oy: c.y, t: performance.now(), far: 0 }; c.vx = c.vy = 0; y.setPointerCapture(e.pointerId); });
   y.addEventListener('pointermove', e => { if (!pull) return; const dx = e.clientX - pull.x, dy = e.clientY - pull.y, now = performance.now(), dt = Math.max(8, now - pull.t) / 1000; pull.far = Math.max(pull.far, Math.hypot(dx, dy)); if (view === 'split') return; const nx = pull.ox + dx, ny = pull.oy + dy; c.vx = .6 * c.vx + .4 * (nx - c.x) / dt; c.vy = .6 * c.vy + .4 * (ny - c.y) / dt; c.x = nx; c.y = ny; c.still = false; pull.t = now; });
-  const end = () => { if (!pull) return; const tap = pull.far < 7; pull = null; if (tap) look(view === 'large' ? 'split' : 'large'); else if (view === 'large') { const p = A.paint; corner = [c.x + wideCard() / 2 * c.s + c.vx * .18 > p.tx + wideCard() / 2 * p.ts ? 1 : 0, c.y + 420 * c.s + c.vy * .18 > p.ty + 420 * p.ts ? 1 : 0]; arrange(); } };
+  const end = () => { if (!pull) return; const tap = pull.far < 7; pull = null; if (tap) look(view === 'large' ? 'split' : 'large'); else if (view === 'large') { const p = A.paint; corner = [c.x + wideCard() / 2 * c.s + c.vx * .18 > p.tx + wideCard() / 2 * p.ts ? 1 : 0, c.y + CH / 2 * c.s + c.vy * .18 > p.ty + CH / 2 * p.ts ? 1 : 0]; arrange(); } };
   y.addEventListener('pointerup', end); y.addEventListener('pointercancel', end);
 }
 
@@ -261,7 +265,7 @@ async function startCam() {
   try { stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false }); }
   catch (e) { waiting = false; blind(); state('off'); arrange(); say(e?.name === 'NotFoundError' ? 'No camera found. Take or choose a photo instead.' : 'The camera is blocked for this page. Allow it in your browser, or tap again to take a photo.', 7000); return; }
   try {
-    video = document.createElement('video'); video.playsInline = true; video.muted = true; video.srcObject = stream; await video.play(); $('photoview').hidden = true; $('youglass').prepend(video); zoom = 1; frameVideo(video.videoWidth, video.videoHeight); arrange();
+    video = document.createElement('video'); video.playsInline = true; video.muted = true; video.srcObject = stream; await video.play(); $('photoview').hidden = true; $('youglass').prepend(video); if (man) man.canvas.hidden = true; zoom = 1; frameVideo(video.videoWidth, video.videoHeight); arrange();
     await Promise.all([bodies('solo', 'VIDEO', 1), faces()]); if (!stream) return; arc(1); U = null; rest = null; zoom = 1; quiet = 0; log = []; crowd = near = false; count = 1; shape(TALL); setMode('cam'); state('on'); lost = performance.now(); say('Make a face, or step back and strike a pose', 5000);
     setTimeout(() => stream && bodies('many', 'VIDEO', 4).catch(() => { }), 1500);
   } catch (e) { stopCam(); say(sorry, 6000); } finally { waiting = false; arrange(); }
@@ -330,14 +334,14 @@ for (const i of ['photo', 'snap']) $(i).addEventListener('change', e => { const 
 
 // ---------- keep a painting, with the picture of you that it answered
 const kept = [];
-function snapYou() { const c = document.createElement('canvas'); const w = c.width = 1000 * W; c.height = 1000; const x = c.getContext('2d'); if (mode === 'cam' && video) { const a = video.videoWidth, b = video.videoHeight, k = Math.max(w / a, 1000 / b) * zoom; x.fillStyle = '#1d1c1b'; x.fillRect(0, 0, w, 1000); x.translate(w, 0); x.scale(-1, 1); x.drawImage(video, (w - a * k) / 2, (1000 - b * k) / 2, a * k, b * k); return c; } if (mode === 'photo') { x.drawImage($('photoview'), 0, 0, w, 1000); return c; } if (posing()) { const g = x.createRadialGradient(w / 2, 300, 0, w / 2, 300, 900); g.addColorStop(0, css('--wall')); g.addColorStop(1, css('--wallm')); x.fillStyle = g; x.fillRect(0, 0, w, 1000); wooden(c, x); return c; } return null; }
+function snapYou() { const c = document.createElement('canvas'); const w = c.width = 1000 * W; c.height = 1000; const x = c.getContext('2d'); if (mode === 'cam' && video) { const a = video.videoWidth, b = video.videoHeight, k = Math.max(w / a, 1000 / b) * zoom; x.fillStyle = '#1d1c1b'; x.fillRect(0, 0, w, 1000); x.translate(w, 0); x.scale(-1, 1); x.drawImage(video, (w - a * k) / 2, (1000 - b * k) / 2, a * k, b * k); return c; } if (mode === 'photo') { x.drawImage($('photoview'), 0, 0, w, 1000); return c; } if (posing()) { const g = x.createRadialGradient(w / 2, 300, 0, w / 2, 300, 900); g.addColorStop(0, css('--wall')); g.addColorStop(1, css('--wallm')); x.fillStyle = g; x.fillRect(0, 0, w, 1000); if (man) x.drawImage(man.snap(U.P[0], w, 1000, W), 0, 0); else wooden(c, x); return c; } return null; }
 function keep() {
   if (!cur || mode === 'load') return; const c = document.createElement('canvas'), cd = wideCard(); c.width = 1000 * W; c.height = 1000; lay(c.getContext('2d'), c.width, cur.b, cur);
   const same = kept.findIndex(o => o.k === cur.k); if (same >= 0) kept.splice(same, 1); kept.unshift({ k: cur.k, wide: W, pic: c, you: snapYou() }); if (kept.length > (phone ? 16 : 40)) kept.pop(); if (mode === 'cam') say('Kept', 1100);
-  const f = document.createElement('div'), g = document.createElement('canvas'); f.id = 'fly'; g.width = 400 * W; g.height = 400; g.getContext('2d').drawImage(c, 0, 0, g.width, 400); f.append(g); room.append(f); const p = A.paint; pile(); const r = $('pile').getBoundingClientRect(), o = room.getBoundingClientRect();
+  const f = document.createElement('div'), g = framed(c, 520); f.id = 'fly'; f.append(g); room.append(f); const p = A.paint; pile(); const r = $('pile').getBoundingClientRect(), o = room.getBoundingClientRect();
   f.animate([{ transform: `translate(${p.tx}px,${p.ty}px) scale(${p.ts})` }, { transform: `translate(${(p.tx + r.left) / 2}px,${(p.ty + r.top) / 2 - 30}px) scale(${p.ts * .42})`, offset: .45 }, { transform: `translate(${r.left - o.left + 3}px,${r.top - o.top + 3}px) scale(${42 / cd})` }], { duration: calm ? 1 : 620, easing: 'cubic-bezier(.45,0,.2,1)' }).finished.catch(() => { }).then(() => { f.remove(); $('pile').animate([{ scale: 1.18 }, { scale: 1 }], { duration: 320, easing: 'ease-out' }); });
 }
-function pile() { const b = $('pile'), k = kept[0]; b.classList.toggle('off', !k); b.setAttribute('aria-label', `Kept paintings, ${kept.length}`); if (!k) return; let c = b.firstElementChild; if (!c) { c = document.createElement('canvas'); c.width = 108; c.height = 144; b.append(c); } setTimeout(() => c.getContext('2d').drawImage(k.pic, (k.pic.width - 750) / 2, 0, 750, 1000, 0, 0, 108, 144), c.dataset.on ? 560 : 0); c.dataset.on = 1; }
+function pile() { const b = $('pile'), k = kept[0]; b.classList.toggle('off', !k); b.setAttribute('aria-label', `Kept paintings, ${kept.length}`); if (!k) return; let c = b.firstElementChild; if (!c) { c = document.createElement('canvas'); c.width = 126; c.height = Math.round(126 * CH / (600 + 2 * B)); b.append(c); } setTimeout(() => { const t = document.createElement('canvas'), x = c.getContext('2d'); t.width = 300; t.height = 400; t.getContext('2d').drawImage(k.pic, (k.pic.width - 750) / 2, 0, 750, 1000, 0, 0, 300, 400); x.clearRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high'; x.drawImage(framed(t, 456), 0, 0, c.width, c.height); }, c.dataset.on ? 560 : 0); c.dataset.on = 1; }
 
 // ---------- the wall of kept pictures, and the last ten seconds as a film
 const FILM = 10000; let reelOn = null;
@@ -355,25 +359,21 @@ function play(F, x, w, loop, done) {                          // hard cuts at th
 }
 const btn = (n, fn, label) => { const b = document.createElement('button'); b.className = 'key'; icon(b, n); if (label) { b.title = label; b.setAttribute('aria-label', label); } b.onclick = () => fn(b); return b; };
 const words = (tag, a, b) => { const d = document.createElement(tag), x = document.createElement('b'), y = document.createElement('span'); x.textContent = a; y.textContent = b; d.append(x, y); return d; };
-const hangAs = (it, wide, n) => { it.style.setProperty('--cw', .952 * wide + .048); it.style.setProperty('--k', wide > TALL ? n > 1 ? .78 : .86 : 1); };
+const hangAs = (it, wide, n) => { it.style.setProperty('--cw', (800 * wide + 2 * B) / CH); it.style.setProperty('--k', wide > TALL ? n > 1 ? .78 : .86 : 1); };
+const inFrame = c => { const d = document.createElement('div'), f = document.createElement('div'); d.className = 'hung'; f.className = 'frame'; f.append(document.createElement('i')); d.append(c, f); return d; };
 function openWall() {
   const row = $('row'); row.replaceChildren(); reelOn?.(); reelOn = null; $('foot').textContent = 'Only on this device, until you close the page.';
-  const F = film(); if (F) { const it = document.createElement('figure'), two = document.createElement('div'), c = document.createElement('canvas'), cp = document.createElement('figcaption'); it.className = 'it solo'; two.className = 'two'; hangAs(it, F.wide, 1); c.width = 480; c.height = Math.round(480 / F.wide); two.append(c); cp.append(words('div', `Your last ${Math.round(F.len / 1000)} seconds`, 'A film of hard cuts'), btn('save', b => saveFilm(F, b), 'Save the film')); it.append(two, cp); row.append(it); reelOn = play(F, c.getContext('2d'), 480, true); }
-  for (const o of kept) { const q = lib[o.k], it = document.createElement('figure'), two = document.createElement('div'), cp = document.createElement('figcaption'), a = words('a', q.a, q.t + (q.y ? ', ' + q.y : '')); it.className = 'it' + (o.you ? '' : ' solo'); two.className = 'two'; hangAs(it, o.wide, o.you ? 2 : 1); if (o.you) two.append(o.you); two.append(o.pic); a.href = q.u; a.target = '_blank'; a.rel = 'noopener'; cp.append(a, btn('save', () => savePicture(o), 'Save this picture'), btn('bin', () => { kept.splice(kept.indexOf(o), 1); it.remove(); pile(); if (!kept.length && !F) $('wall').close(); })); it.append(two, cp); row.append(it); }
+  const F = film(); if (F) { const it = document.createElement('figure'), two = document.createElement('div'), c = document.createElement('canvas'), cp = document.createElement('figcaption'); it.className = 'it solo'; two.className = 'two'; hangAs(it, F.wide, 1); c.width = 480; c.height = Math.round(480 / F.wide); two.append(inFrame(c)); cp.append(words('div', `Your last ${Math.round(F.len / 1000)} seconds`, 'A film of hard cuts'), btn('save', b => saveFilm(F, b), 'Save the film')); it.append(two, cp); row.append(it); reelOn = play(F, c.getContext('2d'), 480, true); }
+  for (const o of kept) { const q = lib[o.k], it = document.createElement('figure'), two = document.createElement('div'), cp = document.createElement('figcaption'), a = words('a', q.a, q.t + (q.y ? ', ' + q.y : '')); it.className = 'it' + (o.you ? '' : ' solo'); two.className = 'two'; hangAs(it, o.wide, o.you ? 2 : 1); if (o.you) two.append(inFrame(o.you)); two.append(inFrame(o.pic)); a.href = q.u; a.target = '_blank'; a.rel = 'noopener'; cp.append(a, btn('save', () => savePicture(o), 'Save this picture'), btn('bin', () => { kept.splice(kept.indexOf(o), 1); it.remove(); pile(); if (!kept.length && !F) $('wall').close(); })); it.append(two, cp); row.append(it); }
   $('wall').showModal(); row.scrollLeft = 0; if (F && kept.length) requestAnimationFrame(() => row.children[1].scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' }));
 }
 $('wall').addEventListener('close', () => { reelOn?.(); reelOn = null; });
 const css = n => { const d = document.createElement('i'); d.style.color = `var(${n})`; room.append(d); const c = getComputedStyle(d).color; d.remove(); return c; };
-function frameOn(x, c, l, t, w) {
-  const h = w * c.height / c.width, b = 25, col = ['--f1', '--f2', '--f3', '--f4'].map(css), q = [[l, t], [l + w + 2 * b, t], [l + w + 2 * b, t + h + 2 * b], [l, t + h + 2 * b]], n = [[l + b, t + b], [l + b + w, t + b], [l + b + w, t + b + h], [l + b, t + b + h]];
-  x.save(); x.shadowColor = '#0007'; x.shadowBlur = w * .09; x.shadowOffsetY = w * .055; x.fillStyle = col[1]; x.fillRect(l, t, w + 2 * b, h + 2 * b); x.restore();
-  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; x.fillStyle = col[i]; x.beginPath(); x.moveTo(...q[i]); x.lineTo(...q[j]); x.lineTo(...n[j]); x.lineTo(...n[i]); x.fill(); } x.drawImage(c, l + b, t + b, w, h);
-}
 async function savePicture(o) {
-  const q = lib[o.k], w = 1000 * o.wide, b = 25, m = 130, g = 60, n = o.you ? 2 : 1, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 2 * m + n * (w + 2 * b) + (n - 1) * g; c.height = m + 1050 + 190;
+  const q = lib[o.k], w = 1000 * o.wide, b = B * 1.25, m = 130, g = 60, full = 1000 + 2 * b, n = o.you ? 2 : 1, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 2 * m + n * (w + 2 * b) + (n - 1) * g; c.height = m + full + 190;
   const gr = x.createRadialGradient(c.width / 2, c.height * .25, 0, c.width / 2, c.height * .25, c.width * .9); gr.addColorStop(0, css('--wall')); gr.addColorStop(1, css('--wall2')); x.fillStyle = gr; x.fillRect(0, 0, c.width, c.height);
-  if (o.you) frameOn(x, o.you, m, m - 20, w); frameOn(x, o.pic, m + (n - 1) * (w + 2 * b + g), m - 20, w);
-  const fit1 = (t, f, mx) => { x.font = f; while (x.measureText(t).width > mx && t.length > 4) t = t.slice(0, -2).trimEnd() + '…'; return t; }, L = m + (n - 1) * (w + 2 * b + g) + b, type = '-apple-system,"Helvetica Neue",Arial,sans-serif'; x.fillStyle = css('--ink'); x.fillText(fit1(q.a, `600 30px ${type}`, w), L, m + 1050 + 58); x.fillStyle = css('--dim'); x.fillText(fit1(q.t + (q.y ? ', ' + q.y : ''), `italic 28px ${type}`, w), L, m + 1050 + 98);
+  const put = (p, l) => { const t = m - 20; x.save(); x.shadowColor = '#0007'; x.shadowBlur = w * .09; x.shadowOffsetY = w * .055; x.fillStyle = '#3a2817'; x.fillRect(l + 4, t + 4, w + 2 * b - 8, full - 8); x.restore(); x.drawImage(framed(p, full), l, t, w + 2 * b, full); }; if (o.you) put(o.you, m); put(o.pic, m + (n - 1) * (w + 2 * b + g));
+  const fit1 = (t, f, mx) => { x.font = f; while (x.measureText(t).width > mx && t.length > 4) t = t.slice(0, -2).trimEnd() + '…'; return t; }, L = m + (n - 1) * (w + 2 * b + g) + 6, type = '-apple-system,"Helvetica Neue",Arial,sans-serif'; x.fillStyle = css('--ink'); x.fillText(fit1(q.a, `600 30px ${type}`, w), L, m + full + 58); x.fillStyle = css('--dim'); x.fillText(fit1(q.t + (q.y ? ', ' + q.y : ''), `italic 28px ${type}`, w), L, m + full + 98);
   give(await new Promise(r => c.toBlob(r, 'image/jpeg', .93)), 'Painted mirror.jpg');
 }
 async function saveFilm(F, b) {
@@ -393,8 +393,8 @@ async function give(blob, name) {                              // the phone's ow
 }
 
 // ---------- controls
-let first = true;                                              // when the first painting appears, the mannequin steps aside into its own small picture
-function setMode(m) { mode = m; rank = 0; deck = null; if (m !== 'photo') $('photoview').hidden = true; $('next').classList.toggle('off', m !== 'photo' && m !== 'pose'); $('you').classList.toggle('free', m === 'cam' || m === 'photo'); if (m === 'show') t0 = performance.now(); viewWord(); if (first && m !== 'load') { first = false; Object.assign(A.you, { x: A.paint.x, y: A.paint.y, s: A.paint.s, o: 1 }); } arrange(); }
+let first = true, man, boot = 0, reelK = [];                                              // when the first painting appears, the mannequin steps aside into its own small picture
+function setMode(m) { mode = m; rank = 0; deck = null; if (m !== 'show' && painter) { painter = null; paint(); } if (man) { man.canvas.hidden = m === 'cam' || m === 'photo'; man.fresh(); } if (m !== 'photo') $('photoview').hidden = true; $('next').classList.toggle('off', m !== 'photo' && m !== 'pose'); $('you').classList.toggle('free', m === 'cam' || m === 'photo'); if (m === 'show') t0 = performance.now(); viewWord(); if (first && m !== 'load') { first = false; if (!man) Object.assign(A.you, { x: A.paint.x, y: A.paint.y, s: A.paint.s, o: 1 }); } arrange(); }
 const viewWord = () => { icon($('view'), view === 'large' ? 'split' : 'large'); $('viewword').textContent = view === 'large' ? 'Side by side' : 'Large'; };
 function look(v) { view = v; viewWord(); arrange(); store.set('mirror-view', v); }
 function back() { shape(TALL); from = U?.kind === 'body' && U.P.length === 1 && U.P[0].every(p => p[2] > .4) ? U.P[0] : null; if (!from) U = one(reel[0]); setMode('show'); state('off'); say(hint); }
@@ -403,7 +403,7 @@ $('go').onclick = () => stream ? keep() : startCam(); $('side').onclick = () => 
 addEventListener('keydown', e => { if ($('wall').open || e.metaKey || e.ctrlKey || e.altKey) return; if (e.key === 'v') $('view').click(); else if (e.key === 'ArrowRight' && (mode === 'photo' || mode === 'pose')) another(); else if (e.key === 'k' && mode !== 'load') keep(); else if (e.key === 'Escape' && (stream || mode === 'photo' || mode === 'pose')) stream ? stopCam() : back(); });
 $('row').addEventListener('keydown', e => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d && e.target === $('row')) { e.preventDefault(); $('row').scrollBy({ left: d * innerWidth * .6, behavior: 'smooth' }); } });
 if (document.fullscreenEnabled) { $('full').hidden = false; $('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => { $('full').hidden = true; }); }
-const shade = () => { ink = css('--ink'); lines(); }; addEventListener('themechange', shade);
+const shade = () => { ink = css('--ink'); man?.fresh(); lines(); }; addEventListener('themechange', shade);
 
 // ---------- hang the paintings: a first room at once; after that, whatever suits the pose jumps the queue
 const groups = { face: [] }, asking = [], line = [], arrivals = []; let ready = 0, base = [], wake = () => { }; const most = phone ? 700 : 2600;
@@ -419,17 +419,38 @@ async function hang() {
     if (r.e) { o.kind = 'face'; o.e = { x: r.e[0], y: r.e[1], tall: r.e[2] }; o.z = r.e.slice(3).map((v, i) => clamp((v / 1000 - (i < 3 ? 0 : face.mean[i])) / face.sd[i], -3.2, 3.2)); groups.face.push(k); }
     else { o.kind = 'body'; o.P = []; for (let n = 0; n < r.p.length; n += 39) { const p = []; for (let i = n; i < n + 39; i += 3) p.push([r.p[i], r.p[i + 1], r.p[i + 2] / 9]); o.P.push(p); } o.F = o.P.map(p => Float32Array.from(feat(p))); (groups[o.P.length] ??= []).push(k); } return o;
   });
-  reel = head.reel.map(k => still(lib[k].P[0])); let n = 0; await Promise.all(head.reel.slice(0, 4).map(k => fetchOne(k).then(() => come = .3 + .68 * ++n / 4))); await bitmap(head.reel[0]); come = 1;
+  reelK = head.reel; reel = head.reel.map(k => still(lib[k].P[0])); let n = 0; await Promise.all(head.reel.slice(0, 4).map(k => fetchOne(k).then(() => come = .3 + .68 * ++n / 4))); await bitmap(head.reel[0]); come = 1;
   base = navigator.connection?.saveData ? head.base.slice(0, 60) : head.base.slice(); for (let i = 0; i < 6; i++) porter();
 }
+// ---------- the opening: the wooden man walks in, the frames go up, and he jumps into his own
+const here = () => come >= 1 && ready > 0;
+function hangUp() {                                            // both frames drop onto their nails
+  if (hung) return; hung = true; placed = false; arrange(); document.body.classList.remove('dawn'); for (const n of ['paint', 'you']) { $(n).classList.add('hang'); $(n).addEventListener('animationend', () => $(n).classList.remove('hang'), { once: true }); }
+}
+async function landed() {                                      // he is in: the frame swings, he takes his first pose, and that painting gets painted
+  first = false; $('youglass').prepend(man.canvas); A.you.vr = calm ? 0 : (A.you.tx > room.clientWidth / 2 ? 1 : -1) * 62; A.you.still = false; document.body.classList.remove('acting'); from = null; U = one(reel[0]); if (!calm) painter = brush(W, (x, w) => lay(x, w, cur.b, cur)); setMode('show'); await cut(reelK[0], null); if (calm) say(hint);
+}
+const scene = {
+  size: () => [room.clientWidth, room.clientHeight], ready: here, hang: hangUp, land: () => { landed(); },
+  mark() { const w = room.clientWidth, h = room.clientHeight; return { mx: w * (view === 'large' && corner[0] ? .36 : .6), fy: h - Math.max(44, h * .1), u: Math.min(h * .56, w * 1.02) / 4.1 }; },
+  goal() { const y = A.you; return { s: y.ts, cx: y.tx + wideCard() / 2 * y.ts, top: y.ty + B * y.ts }; }
+};
+function enter(now, dt) {
+  boot = boot || now; if (man === undefined && now - boot > 9000 && here()) man = null;                    // slow line: do not keep anybody waiting for the show
+  if (man === null) { if (!hung) { document.body.classList.remove('acting'); hangUp(); } arrive(now, dt); return; }
+  if (!man || man.acting) return; if (calm) { if (here()) { hangUp(); landed(); } return; } room.append(man.canvas); man.open(scene);
+}
+import('./stage.js').then(m => m.stage(phone)).then(m => { if (man === null) return; man = m; m.canvas.addEventListener('webglcontextlost', () => { const was = m.acting; m.canvas.remove(); man = null; if (!was) lines(); }); }).catch(e => { console.warn(e); man = null; });
+for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => man?.acting && man.skip());
+
 let was = 0;
 function loop(now) {
   const dt = Math.min(.05, (now - was) / 1000 || .016); was = now;
-  if (document.visibilityState === 'visible') { move(dt); if (held >= 0 && grip < 1) grip = Math.min(1, grip + dt * 7); if (!$('wall').open) { if (mode === 'load') arrive(now, dt); else if (mode === 'show' && held < 0) { dance(now); lines(); choose(); } else if (mode === 'cam') see(now); } }
+  if (document.visibilityState === 'visible') { move(dt); if (held >= 0 && grip < 1) grip = Math.min(1, grip + dt * 7); if (!$('wall').open) { if (mode === 'load') enter(now, dt); else if (mode === 'show' && held < 0) { dance(now); lines(); if (!painter) choose(); } else if (mode === 'cam') see(now); } if (painter && cur && painter.frame(pc, now)) { painter = null; if (mode === 'show') say(hint); } man?.tick(now, W); }
   requestAnimationFrame(loop);
 }
 if (store.get('mirror-view') === 'split') view = 'split';
 dress(); state('off'); shade(); setMode('load'); new ResizeObserver(arrange).observe(room); requestAnimationFrame(loop); fetch('walk.json').then(r => r.json()).then(w => WALK = w);
 if (!navigator.mediaDevices?.getUserMedia) { blind(); state('off'); }
 hang().catch(() => { if (!ready) say('The paintings couldn’t be loaded. Try reloading the page.'); });
-window.__mirror = { get U() { return U; }, set U(v) { U = v; }, get cur() { return cur; }, get mode() { return mode; }, get log() { return log; }, get ready() { return ready; }, get lib() { return lib; }, get near() { return near; }, get count() { return count; }, matches, choose, lines, keep, openWall, look, settle, setMode, groups, A };
+window.__mirror = { get man() { return man; }, get painter() { return painter; }, get U() { return U; }, set U(v) { U = v; }, get cur() { return cur; }, get mode() { return mode; }, get log() { return log; }, get ready() { return ready; }, get lib() { return lib; }, get near() { return near; }, get count() { return count; }, matches, choose, lines, keep, openWall, look, settle, setMode, groups, A };

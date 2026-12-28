@@ -1,0 +1,9 @@
+// The gilt and walnut frame, carved and lit in Blender. One square picture of it serves every width: its two ends, and the ornament between them over the join
+export const B = 56, TALLCARD = 800 + 2 * B;                   // the frame's border, and a framed card's height, in card units
+const img = new Image(); img.src = 'frame-s.webp'; let mid = null;
+export function framed(pic, h) {                               // a picture in its frame, h pixels tall in all
+  const k = h / TALLCARD, ph = 800 * k, pw = ph * pic.width / pic.height, c = document.createElement('canvas'), x = c.getContext('2d'); c.width = Math.round(pw + 2 * B * k); c.height = Math.round(h); x.imageSmoothingQuality = 'high'; x.fillStyle = '#2a1c10'; x.fillRect(B * k - 1, B * k - 1, pw + 2, ph + 2); x.drawImage(pic, B * k, B * k, pw, ph);
+  if (!img.complete || !img.naturalWidth) { x.fillStyle = '#8a6533'; for (const a of [[0, 0, c.width, B * k], [0, h - B * k, c.width, B * k], [0, 0, B * k, h], [c.width - B * k, 0, B * k, h]]) x.fillRect(...a); return c; }
+  const S = img.naturalWidth / TALLCARD; if (!mid) { mid = document.createElement('canvas'); mid.width = Math.round(220 * S); mid.height = img.naturalHeight; const y = mid.getContext('2d'); y.drawImage(img, 346 * S, 0, 220 * S, mid.height, 0, 0, mid.width, mid.height); y.globalCompositeOperation = 'destination-in'; const g = y.createLinearGradient(0, 0, mid.width, 0); g.addColorStop(0, '#0000'); g.addColorStop(.045, '#000'); g.addColorStop(.955, '#000'); g.addColorStop(1, '#0000'); y.fillStyle = g; y.fillRect(0, 0, mid.width, mid.height); }
+  const e = 366 * k; x.drawImage(img, 546 * S, 0, 366 * S, img.naturalHeight, c.width - e, 0, e, c.height); x.drawImage(img, 0, 0, 366 * S, img.naturalHeight, 0, 0, e, c.height); x.drawImage(mid, c.width / 2 - 110 * k, 0, 220 * k, c.height); return c;
+}
