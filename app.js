@@ -368,7 +368,7 @@ for (const i of ['photo', 'snap']) $(i).addEventListener('change', e => { const 
 const kept = [];
 function snapYou() { const c = document.createElement('canvas'); const w = c.width = 1000 * W; c.height = 1000; const x = c.getContext('2d'); if (mode === 'cam' && video) { const a = video.videoWidth, b = video.videoHeight, k = Math.max(w / a, 1000 / b) * zoom; x.fillStyle = '#1d1c1b'; x.fillRect(0, 0, w, 1000); x.translate(w, 0); x.scale(-1, 1); x.drawImage(video, (w - a * k) / 2, (1000 - b * k) / 2, a * k, b * k); return c; } if (mode === 'photo') { x.drawImage($('photoview'), 0, 0, w, 1000); return c; } if (posing()) { const g = x.createRadialGradient(w / 2, 300, 0, w / 2, 300, 900); g.addColorStop(0, css('--wall')); g.addColorStop(1, css('--wallm')); x.fillStyle = g; x.fillRect(0, 0, w, 1000); if (man) x.drawImage(man.snap(U.P[0], w, 1000, W), 0, 0); else wooden(c, x); return c; } return null; }
 const tint = () => ({ wall: css('--wall'), mid: css('--wallm'), low: css('--wall2'), ink: css('--ink'), dim: css('--dim'), shade: document.documentElement.dataset.theme === 'dark' ? '#000000' : '#2a251f' });
-const nameOf = q => [q.a, q.t + (q.y ? ', ' + q.y : '')], HOME = 'painted-mirror.vercel.app';
+const nameOf = q => [q.a, q.t + (q.y ? ', ' + q.y : '')], HOME = 'thepaintedmirror.com';
 function printOf(o, k, base) {                                 // the finished picture
   const p = plan(o.wide), col = tint(), c = document.createElement('canvas'), b = base || plate(p, k, col), x = c.getContext('2d'); c.width = b.width; c.height = b.height; x.imageSmoothingQuality = 'high'; x.drawImage(b, 0, 0); put(x, p, k, p.L, (x, w, h) => x.drawImage(o.you, 0, 0, w, h)); put(x, p, k, p.R, (x, w, h) => x.drawImage(o.pic, 0, 0, w, h)); label(x, p, k, col, p.L, o.who, HOME); label(x, p, k, col, p.R, ...nameOf(lib[o.k]), true); return c;
 }
@@ -396,7 +396,7 @@ async function clip() {                                        // your last thre
 }
 function picture() { const s = frozen, v = $('print'); s.kind = 'picture'; s.playing?.stop(); v.width = s.big.width; v.height = s.big.height; v.getContext('2d').drawImage(s.big, 0, 0); buttons(); }
 $('kind').onclick = () => { if (!frozen?.big) return; if (frozen.kind === 'clip') picture(); else clip(); };
-$('send').onclick = async () => { const s = frozen; if (!s?.big) return; idle(0); const film = s.kind === 'clip', b = film ? s.clip : await s.file; if (b && await give(b, 'Painted mirror.' + (film ? b.type.includes('mp4') ? 'mp4' : 'webm' : 'jpg'))) told(phone ? 'Shared' : 'Saved'); };
+$('send').onclick = async () => { const s = frozen; if (!s?.big) return; idle(0); const film = s.kind === 'clip', b = film ? s.clip : await s.file; if (b && await give(b, 'The Painted Mirror.' + (film ? b.type.includes('mp4') ? 'mp4' : 'webm' : 'jpg'))) told(phone ? 'Shared' : 'Saved'); };
 $('copy').onclick = async () => { const s = frozen; if (!s?.big) return; idle(0); try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': new Promise(r => s.big.toBlob(r, 'image/png')) })]); $('copyword').textContent = 'Copied'; } catch { $('copyword').textContent = 'Not allowed'; } setTimeout(() => $('copyword').textContent = 'Copy', 1800); };
 $('back').onclick = () => resume();
 for (const t of ['pointermove', 'pointerdown', 'keydown']) addEventListener(t, e => { if (frozen && e.isTrusted) idle(0); }, { passive: true });
@@ -433,7 +433,7 @@ function openWall() {
 }
 $('wall').addEventListener('close', () => { reelOn?.(); reelOn = null; });
 const css = n => { const d = document.createElement('i'); d.style.color = `var(${n})`; room.append(d); const c = getComputedStyle(d).color; d.remove(); return c; };
-async function savePicture(o) { give(await new Promise(r => printOf(o, 1.25).toBlob(r, 'image/jpeg', .93)), 'Painted mirror.jpg'); }
+async function savePicture(o) { give(await new Promise(r => printOf(o, 1.25).toBlob(r, 'image/jpeg', .93)), 'The Painted Mirror.jpg'); }
 async function saveFilm(F, b) {
   if (b.dataset.p) return; const type = ['video/mp4;codecs=avc1.640028', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(t => window.MediaRecorder?.isTypeSupported(t)); if (!type) { $('foot').textContent = 'This browser can’t make films. Try Safari or Chrome.'; return; }
   b.dataset.p = 1; $('foot').textContent = 'Making the film. Keep this page open.'; reelOn?.();
