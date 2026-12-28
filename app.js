@@ -100,7 +100,7 @@ async function cut(k, sw) {                                   // hard cut
   const now = performance.now(), g = expose(k, now), f = aim(k, sw); cur = { k, sw, b, g, f, lum: lib[k].l * g, m: place(k, f), at: now };
   shown = shown.filter(x => x !== k); shown.push(k); if (shown.length > 30) shown.shift(); lastCut = now; paint();
   if (mode === 'cam' || mode === 'pose') { log.push({ t: now, k, f, g, wide: W }); while (log.length > 2 && now - log[1].t > FILM) log.shift(); }
-  clearTimeout(capT); $('cap').classList.add('away'); capT = setTimeout(caption, mode === 'photo' ? 0 : 170);      // never leave the last painting's name under this one
+  clearTimeout(capT); $('cap').classList.add('away'); capT = setTimeout(caption, painter ? 1100 : mode === 'photo' ? 0 : 170);      // never leave the last painting's name under this one
 }
 function caption() { if (!named) return; const q = lib[cur.k]; $('who').textContent = q.a; $('what').textContent = q.t; $('when').textContent = q.y ? ', ' + q.y : ''; $('cap').href = q.u; $('cap').title = `${q.t}. See it at ${q.c}`; $('cap').style.opacity = ''; $('cap').classList.remove('away'); }
 let choosing = false, ahead = false;
@@ -394,7 +394,7 @@ function script(now) {                                         // which painting
 }
 let nap = 0;                                                   // standing back from the camera, nobody can press a button, so the mirror takes up again by itself
 function idle(ms) { clearTimeout(nap); const h = $('backarc'); h.getAnimations().forEach(a => a.cancel()); if (!ms) return; h.animate([{ strokeDashoffset: 0, opacity: 1 }, { strokeDashoffset: 1, opacity: 1 }], { duration: ms }); nap = setTimeout(resume, ms); }
-function buttons() { const s = frozen; if (!s) return; const film = s.kind === 'clip', send = $('send'); icon(send, s.done ? 'tick' : phone ? 'share' : 'save'); $('sendword').textContent = s.done || (phone ? 'Share' : 'Save'); send.disabled = film && !s.clip; icon($('kind'), film ? 'still' : 'clip'); $('kindword').textContent = film ? 'Picture' : 'Clip'; $('kindslot').hidden = !canFilm(); $('copyslot').hidden = phone || film || !window.ClipboardItem || !navigator.clipboard?.write; }
+function buttons() { const s = frozen; if (!s) return; const film = s.kind === 'clip', send = $('send'); icon(send, s.done ? 'tick' : phone ? 'share' : 'save'); $('sendword').textContent = s.done || (phone ? 'Share' : 'Save'); send.disabled = film && !s.clip; icon($('kind'), film ? 'still' : 'clip'); $('kindword').textContent = film ? 'Picture' : 'Clip'; send.setAttribute('aria-label', $('sendword').textContent + (film ? ' the clip' : ' the picture')); $('kind').setAttribute('aria-label', film ? 'Show the picture' : 'Show the clip'); $('kindslot').hidden = !canFilm(); $('copyslot').hidden = phone || film || !window.ClipboardItem || !navigator.clipboard?.write; }
 function told(t) { const s = frozen; if (!s) return; s.done = t; buttons(); setTimeout(() => { if (frozen === s) { s.done = ''; buttons(); } }, 1800); }
 async function clip() {                                        // your last three seconds beside the paintings that answered them, then the match
   const s = frozen, { p, o, cuts: q } = s, v = $('print'), k = 1280 / p.W, x = v.getContext('2d'), HOLD = 2.4, col = tint(), base = plate(p, k, col); s.kind = 'clip'; s.playing?.stop(); buttons(); idle(0);

@@ -1,14 +1,25 @@
-# Painted mirror
+# The Painted Mirror
 
 A mirror made of public-domain paintings. Make a face, strike a pose or bring a friend, and the painting whose people match takes your place.
 
-It is a plain static site: no build step, no server code. Body and face reading (MediaPipe) run in the visitor's browser, and no picture ever leaves it.
+Live at **[thepaintedmirror.com](https://www.thepaintedmirror.com)**. Made with ♥️ by Jack & Mateus.
 
-- `index.html`, `style.css`, `app.js`: the mirror
-- `face.js`: turns face landmarks into thirteen numbers (head turn, open mouth, smile, brows, eyes)
-- `about.html`: how it works, privacy, and the full list of paintings
-- `paintings.json`: one row per picture: painter, title, year, collection, link, brightness, and the measured body joints or face
-- `p/`: the pictures, 880 pixels tall
-- `track/`, `face/`: MediaPipe, Apache License 2.0 (`licenses.txt`)
+It is a plain static site with no build step. Face and body reading (MediaPipe) run in the visitor's browser, and no picture ever leaves it. The one piece of server code, `api/scoop.mjs`, opens the ice cream payment form.
+
+**The mirror**
+- `index.html`, `style.css`, `app.js`: the page, its layout, the matching, the camera and the kept pictures
+- `face.js`: turns a face into thirteen numbers (head turn, open mouth, smile, brows, eyes)
+- `look.js`: hair, hat, beard and collar, measured against the person's own cheeks. It settles which of several equally good expressions to show
+- `reader.js`, `track/`, `face/`: MediaPipe in the background, Apache License 2.0 (`licenses.txt`)
+- `moment.js`, `frame.js`, `brush.js`, `theme.js`: the finished picture, the gilt frame, the painted entrance, day and night
+
+**The wooden man**
+- `stage.js`, `acting.bin`: his walk-in; `film.js` and `walk-in*.mp4`: the same performance rendered in Blender, played where the line is quick enough
+- `mannequin.js`, `mannequin.bin`: the live figure (three.js)
+
+**The paintings**
+- `p/`: the pictures
+- `paintings.json`: one row per picture: painter, title, year, collection, link, brightness, and the measured body joints or face. `looks.json`: the same for `look.js`
+- `split.mjs`: run `node split.mjs .` after changing either list. It writes `index.bin` and `words.json`, which are what the page loads
 
 To run it here: `npx serve` in this folder, then open the address it prints. Cameras need `localhost` or `https`.
