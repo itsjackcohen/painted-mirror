@@ -2,6 +2,7 @@ import { readFace, mirrorFace, WEIGHT, LINES } from './face.js';
 import { mannequin } from './figure.js';
 import { brush } from './brush.js';
 import { framed, B, TALLCARD } from './frame.js';
+import { readLook, LOOK } from './look.js';
 import { plan, plate, hang as put, label, run, film as record, canFilm } from './moment.js';
 const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, phone = matchMedia('(pointer:coarse)').matches;
 const pic = $('pic'), lin = $('lines'), yol = $('youlines'), pc = pic.getContext('2d'), room = $('room'), H = 1, TALL = .75; let W = TALL;      // the mirror in its own units: 3 wide and 4 tall for one person, square for several
@@ -39,7 +40,10 @@ function fit(us, qs) {                                        // the size and pl
   return { r: c > 0 ? c * c / (vu * vq) : 0, s: Math.sqrt(vu / vq), ux, uy, qx, qy };
 }
 // ---------- how alike are two faces? your face is read against your own resting face, once the mirror has seen it for a moment
-let rest = null, restAt = 0;
+let rest = null, restAt = 0, style = null, myLook = null, lookAt = 0;
+function learnLook(src, w, h, lm, now) {                       // a few times a second, eased, since hair does not change with a smile
+  if (myLook && now - lookAt < 300) return; lookAt = now; const l = readLook(src, w, h, lm)?.map((v, i) => clamp((v - style.mean[i]) / style.sd[i], -4, 4)); if (l) myLook = myLook ? myLook.map((v, i) => v + (l[i] - v) * .3) : l;
+}
 const look13 = f => f.map((v, i) => clamp((v - (i > 2 && i < 11 ? rest ? rest[i] : face.mean[i] : i < 3 ? 0 : face.mean[i])) / face.sd[i], -3.2, 3.2));
 function learnRest(f, now) {                                  // drifts towards your calm face within narrow limits, so that a long grin never counts as calm
   if (!rest) { rest = [...face.mean]; restAt = now; } const dt = Math.min(.3, (now - restAt) / 1000); restAt = now;
@@ -56,14 +60,14 @@ function place(k, f, wide = W) {                              // move and scale 
 }
 // Every painted figure is 33 numbers, laid end to end. Comparing a pose with one of them is then a single short sum, so thousands take a fraction of a millisecond
 const FL = 33, packs = {};
-function pack() { for (const n of Object.keys(groups)) { if (n === 'face') { packs.face = { keys: Int32Array.from(groups.face), z: Float32Array.from(groups.face.flatMap(k => lib[k].z)) }; continue; } const g = groups[n], d = new Float32Array(g.length * n * FL); let o = 0; for (const k of g) for (const f of lib[k].F) for (let i = 0; i < f.length; i += 4) { d[o++] = f[i] * f[i + 2]; d[o++] = f[i + 1] * f[i + 2]; d[o++] = f[i + 2]; } packs[n] = { keys: Int32Array.from(g), d }; } }
+function pack() { for (const n of Object.keys(groups)) { if (n === 'face') { packs.face = { keys: Int32Array.from(groups.face), z: Float32Array.from(groups.face.flatMap(k => lib[k].z)), look: Float32Array.from(groups.face.flatMap(k => lib[k].look)) }; continue; } const g = groups[n], d = new Float32Array(g.length * n * FL); let o = 0; for (const k of g) for (const f of lib[k].F) for (let i = 0; i < f.length; i += 4) { d[o++] = f[i] * f[i + 2]; d[o++] = f[i + 1] * f[i + 2]; d[o++] = f[i + 2]; } packs[n] = { keys: Int32Array.from(g), d }; } }
 function asker(u) { const c = new Float32Array(FL + 1); let b = .01, base = 0; for (let i = 0, o = 0; i < u.length; i += 4) { const w = u[i + 3] * u[i + 2]; b += w; base += .4 * w; c[o++] = -w * u[i]; c[o++] = -w * u[i + 1]; c[o++] = .6 * w; } for (let i = 0; i < FL; i++) c[i] /= b; c[FL] = base / b; return c; }
 function dot(c, d, o) { let a = c[FL]; for (let i = 0; i < FL; i++) a += c[i] * d[o + i]; return a; }
 let cost = new Float32Array(0), some = new Float32Array(0);
 function closest(keys, n, want) { let m = 0; for (let i = 0; i < n; i++) if (!!blobs[keys[i]] === want) some[m++] = cost[i]; const cap = want ? 140 : 60; if (!m) return []; const top = m <= cap ? Infinity : some.subarray(0, m).sort()[cap - 1], out = []; for (let i = 0; i < n && out.length < cap; i++) if (cost[i] <= top && !!blobs[keys[i]] === want) out.push([cost[i], keys[i], null, i]); return out; }
 function matches() {                                          // the closest paintings on hand, best first. Closer ones that are not here yet are sent for
   if (!U) return []; const face = U.kind === 'face', G = packs[face ? 'face' : U.P.length]; if (!G) return []; const keys = G.keys, n = keys.length; if (cost.length < n) { cost = new Float32Array(n); some = new Float32Array(n); } let ask = null;
-  if (face) { const z = look13(U.r.f), q = G.z; let sum = 0; for (let i = 0; i < 13; i++) sum += WEIGHT[i]; for (let a = 0, o = 0; a < n; a++, o += 13) { let t = 0; for (let i = 0; i < 13; i++) { const d = z[i] - q[o + i]; t += WEIGHT[i] * Math.min(4, d * d); } cost[a] = t / sum; } }
+  if (face) { const z = look13(U.r.f), q = G.z; let sum = 0; for (let i = 0; i < 13; i++) sum += WEIGHT[i]; for (let a = 0, o = 0; a < n; a++, o += 13) { let t = 0; for (let i = 0; i < 13; i++) { const d = z[i] - q[o + i]; t += WEIGHT[i] * Math.min(4, d * d); } cost[a] = t / sum; } if (U.look) { const l = U.look, p = G.look; for (let a = 0, o = 0; a < n; a++) { let t = 0; for (let i = 0; i < 24; i++, o++) { const d = p[o] - l[i]; t += LOOK[i] * Math.min(4, d * d); } cost[a] += .42 * t; } } }      // of equally good expressions, the one whose hair, hat or beard is most like yours
   else { ask = U.P.map(p => [asker(feat(p)), asker(feat(swapped(p)))]); const m = ask.length, d = G.d; for (let a = 0, o = 0; a < n; a++) { let t = 0; for (let i = 0; i < m; i++, o += FL) t += Math.min(dot(ask[i][0], d, o), dot(ask[i][1], d, o) + .06); cost[a] = t / m; } }
   const finish = l => { for (const e of l) { if (ask) e[2] = ask.map((c, i) => { const o = (e[3] * ask.length + i) * FL; return dot(c[1], G.d, o) + .06 < dot(c[0], G.d, o); }); const f = aim(e[1], e[2]), m = place(e[1], f); e[0] += (face ? 0 : 1.3 * (1 - f.r)) + (face ? .16 : .3) * Math.min(1, Math.abs(Math.log(m.s / f.s))) + (face ? .45 : .7) * Math.min(.6, Math.hypot(m.x + m.s * f.qx - f.ux, m.y + m.s * f.qy - f.uy)); } return l.sort((x, y) => x[0] - y[0]); };
   const here = finish(closest(keys, n, true)), away = finish(closest(keys, n, false)); wish = []; for (const e of away.slice(0, 24)) if (!here.length || e[0] < here[Math.min(3, here.length - 1)][0] - .006) wish.push(e[1]);
@@ -107,10 +111,10 @@ async function choose(force) {
   const m = matches(); if (!m.length) return; choosing = true;
   try {
     if (force) { deck = m; for (rank = 0; rank < Math.min(6, m.length); rank++) { await cut(m[rank][1], m[rank][2]); if (cur?.k === m[rank][1]) break; } return; }
-    let best = null, mine = null; const soft = U.kind === 'face' ? .22 : .07;
+    let best = null, mine = null; const soft = U.kind === 'face' ? .3 : .07;
     for (const e of m.slice(0, 60)) { const i = shown.indexOf(e[1]); if (e[1] === cur?.k) { mine = e[0]; continue; } const c = e[0] + (i < 0 ? 0 : soft * (i + 1) / shown.length); if (!best || c < best[0]) best = [c, e[1], e[2]]; }
     if (mine === null && cur) mine = 9;
-    if (!cur || (best && best[0] < mine * (U.kind === 'face' ? .8 : .88) - .004)) await cut(best[1], best[2]);
+    if (!cur || (best && best[0] < mine * (U.kind === 'face' ? .86 : .88) - .004)) await cut(best[1], best[2]);
     else if (mode === 'cam') { const f = aim(cur.k, cur.sw), p = place(cur.k, f); if (Math.hypot(p.x - cur.m.x, p.y - cur.m.y) + Math.abs(p.s - cur.m.s) * lib[cur.k].h * .5 > .05 && now - cur.at > 250) { cur.m = p; cur.f = f; paint(); log.push({ t: now, k: cur.k, f, g: cur.g, wide: W }); } }
   } finally { choosing = false; }
   if (!ahead) { ahead = true; (async () => { for (const e of m.slice(0, 4)) if (!bmp.has(e[1]) && blobs[e[1]]) await bitmap(e[1]).catch(() => { }); ahead = false; })(); }   // get the likeliest next paintings ready, so a cut lands at once
@@ -297,7 +301,7 @@ async function startCam() {
   catch (e) { waiting = false; blind(); state('off'); arrange(); say(e?.name === 'NotFoundError' ? 'No camera found. Take or choose a photo instead.' : 'The camera is blocked for this page. Allow it in your browser, or tap again to take a photo.', 7000); return; }
   try {
     video = document.createElement('video'); video.playsInline = true; video.muted = true; video.srcObject = stream; await video.play(); $('photoview').hidden = true; $('youglass').prepend(video); if (man) man.canvas.hidden = true; zoom = 1; frameVideo(video.videoWidth, video.videoHeight); arrange();
-    told1(); await readers(); if (!stream) return; arc(1); U = null; rest = null; zoom = 1; quiet = 0; log = []; crowd = near = false; count = 1; shape(TALL); setMode('cam'); state('on'); lost = performance.now(); say('Make a face, or step back and strike a pose', 5000);
+    told1(); await readers(); if (!stream) return; arc(1); U = null; rest = myLook = null; zoom = 1; quiet = 0; log = []; crowd = near = false; count = 1; shape(TALL); setMode('cam'); state('on'); lost = performance.now(); say('Make a face, or step back and strike a pose', 5000);
     seer.warm('many').then(() => crowds = true).catch(() => { });
   } catch (e) { stopCam(); say(sorry, 6000); } finally { waiting = false; arrange(); }
 }
@@ -322,7 +326,7 @@ async function see(now) {
     const vw = video.videoWidth, vh = video.videoHeight, many = crowds, early = near && count === 1 ? facer(video, vw, vh) : null, gone = () => !stream || mode !== 'cam' || !!frozen; early?.catch(() => { }); let M = map(vw, vh, true);
     let all; if (crowd && many) all = await seer.look('many', video, vw, vh, now); else { all = await seer.look('solo', video, vw, vh, now); if (many && now - probe > 1100) { probe = now; const a = await seer.look('many', video, vw, vh, now); if (people(a, vw, vh, M, true, true).length > 1) { crowd = true; all = a; } } }
     let who = people(all || [], vw, vh, M, true, crowd); if (who.length === 1 && crowd) who = who.filter(o => o.x > -.02 && o.x < W + .02); if (gone()) return;
-    if (!who.length) { ringTo(0); quiet = 0; if (now - lost > 900) { say('Step into view'); } return; } lost = now;
+    if (!who.length) { ringTo(0); quiet = 0; if (now - lost > 900) { say('Step into view'); rest = myLook = null; } return; } lost = now;
     // how many people, once it has been steady for a moment
     if (who.length === count) countT = now; else if (now - countT > (who.length > count ? 250 : 700)) { count = who.length; countT = now; U = null; if (count === 1) crowd = false; shape(count > 1 ? 1 : TALL); return; }
     if (who.length !== count) return; widen(who, vw, vh);
@@ -331,7 +335,7 @@ async function see(now) {
       const o = who[0], big = headOf(o.lm, vw, vh) * M.k, hands = Math.max(o.p[5][2], o.p[6][2]) > .5, want = big > .3 || (big > .17 && !hands); if (want === near) nearT = now; else if (now - nearT > (U ? 450 : 0)) { near = want; nearT = now; U = null; }
       if (near) {
         const lm = await (early || facer(video, vw, vh)); if (gone()) return; if (!lm) { near = false; return; }
-        const s = faceState(lm, vw, vh, M, true); learnRest(s.r.f, now);
+        const s = faceState(lm, vw, vh, M, true); learnRest(s.r.f, now); learnLook(video, vw, vh, lm, now); s.look = myLook;
         if (U?.kind === 'face') { const a = U.r, b = s.r; let mv = Math.hypot(a.x - b.x, a.y - b.y) * 2; b.f = a.f.map((v, i) => { const d = Math.abs(b.f[i] - v) / (face.sd[i] || 1); mv += d * .012; return v + (b.f[i] - v) * Math.min(1, .3 + d * .5); }); for (const n of ['x', 'y', 'tall']) b[n] = a[n] + (b[n] - a[n]) * .5; still = mv; }
         U = s;
       }
@@ -351,7 +355,7 @@ async function useFile(f) {
     const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
     told1(); await readers(); const vw = c.width, vh = c.height, seenHere = await seer.look('photo', c, vw, vh); let who = people(seenHere, vw, vh, { k: 1 / vh, f: (x, y) => [x * W, y] }, false), S = null; waiting = false;
     const big = who.length === 1 ? headOf(who[0].lm, vw, vh) / vh : 0, hands = who.length === 1 && Math.max(who[0].p[5][2], who[0].p[6][2]) > .5;
-    if (who.length < 2 && (!who.length || big > .19 || (big > .12 && !hands))) { const lm = await facer(c, vw, vh, true); if (lm) { shape(TALL); const r = readFace(lm, vw, vh), M = frameOf(c, [[r.x - r.tall * .55, r.y - r.tall * .55], [r.x + r.tall * .55, r.y + r.tall * .75]], .46); rest = null; S = faceState(lm, vw, vh, M, false); } }
+    if (who.length < 2 && (!who.length || big > .19 || (big > .12 && !hands))) { const lm = await facer(c, vw, vh, true); if (lm) { shape(TALL); const r = readFace(lm, vw, vh), M = frameOf(c, [[r.x - r.tall * .55, r.y - r.tall * .55], [r.x + r.tall * .55, r.y + r.tall * .75]], .46); rest = myLook = null; S = faceState(lm, vw, vh, M, false); learnLook(c, vw, vh, lm, 0); S.look = myLook; } }
     if (S || who.length) shape(!S && who.length > 1 ? 1 : TALL); if (!S && who.length) { const pts = who.flatMap(o => MP.map(i => o.lm[i]).filter(a => a.x > 0 && a.x < 1 && a.y > 0 && a.y < 1 && (a.visibility ?? 1) > .4).map(a => [a.x * vw, a.y * vh])), M = frameOf(c, [[Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1]))], [Math.max(...pts.map(p => p[0])), Math.max(...pts.map(p => p[1]))]], .78); S = { kind: 'body', P: who.map(o => body(o.lm, M, false)) }; }
     if (!S) { setMode(mode); state('off'); say('No face or body found. Try a clearer photo.', 6000); return; }
     setMode('photo'); U = S; $('photoview').hidden = false; shown = []; lines(); state('wait'); arc(.96); await settle(); if (mode === 'photo') await choose(true); state('off'); if (mode !== 'photo') return; say(phone ? 'Tap the painting for another match' : 'Click the painting for another match', 4500);
@@ -485,9 +489,9 @@ async function hang() {                                       // the figure come
   const B = await got('index.bin', 'arrayBuffer'), h = new DataView(B).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(B, 4, h))), N = head.n, id = new Uint8Array(B, 4 + h, 5 * N), at = 4 + h + 5 * N, half = (B.byteLength - at) / 2, lo = new Uint8Array(B, at, half), hi = new Uint8Array(B, at + half, half); face = head.face; come = .3;
   let o = 0; const next = () => { const v = lo[o] | hi[o++] << 8; return v & 1 ? -(v + 1 >> 1) : v >> 1; }, hex = v => v.toString(16).padStart(2, '0'), run = n => Int32Array.from({ length: n }, next), w = run(N), l = run(N), many = run(N), E = Array.from({ length: 16 }, () => run(head.faces)), Q = [];      // one kind of number after another: packed that way they travel in a third of the space
   for (let j = 0; j < 13; j++) for (let c = 0; c < 3; c++) { const a = run(head.figures), p = c < 2 && j ? Q[ON[j] * 3 + c] : null; if (p) for (let i = 0; i < a.length; i++) a[i] += p[i]; Q.push(a); }
-  let e = 0, f = 0; lib = Array.from({ length: N }, (_, k) => {
+  const K = Array.from({ length: 24 }, () => run(head.faces)); style = head.look; let e = 0, f = 0; lib = Array.from({ length: N }, (_, k) => {
     const o = { i: Array.from(id.subarray(5 * k, 5 * k + 5), hex).join(''), a: '', t: '', y: '', c: '', u: '', l: l[k] / 1000, w: w[k], h: 1000 };
-    if (!many[k]) { o.kind = 'face'; o.e = { x: E[0][e], y: E[1][e], tall: E[2][e] }; o.z = E.slice(3).map((v, i) => clamp((v[e] / 1000 - (i < 3 ? 0 : face.mean[i])) / face.sd[i], -3.2, 3.2)); e++; groups.face.push(k); }
+    if (!many[k]) { o.kind = 'face'; o.e = { x: E[0][e], y: E[1][e], tall: E[2][e] }; o.z = E.slice(3).map((v, i) => clamp((v[e] / 1000 - (i < 3 ? 0 : face.mean[i])) / face.sd[i], -3.2, 3.2)); o.look = K.map(v => v[e] / 25); e++; groups.face.push(k); }
     else { o.kind = 'body'; o.P = []; for (let n = 0; n < many[k]; n++, f++) { const p = []; for (let j = 0; j < 39; j += 3) p.push([Q[j][f], Q[j + 1][f], Q[j + 2][f] / 9]); o.P.push(p); } o.F = o.P.map(p => Float32Array.from(feat(p))); (groups[many[k]] ??= []).push(k); } return o;
   });
   pack(); reelK = head.reel; reel = head.reel.map(k => stance(lib[k].P[0])); let n = 0; await Promise.race([staged, new Promise(r => setTimeout(r, 6000))]); await Promise.all(head.reel.slice(0, 4).map(k => fetchOne(k).then(() => come = .3 + .68 * ++n / 4))); await bitmap(head.reel[0]); come = 1; learnNames();
