@@ -2,7 +2,7 @@
 
 A mirror made of public-domain paintings. Make a face, strike a pose or bring a friend, and the painting whose people match takes your place.
 
-It is a plain static site with no build step. The one bit of server code, `api/scoop.mjs`, opens the till for the ice cream card. Body and face reading (MediaPipe) run in the visitor's browser, and no picture ever leaves it.
+It is a plain static site: no build step, no server code. Body and face reading (MediaPipe) run in the visitor's browser, and no picture ever leaves it.
 
 - `index.html`, `style.css`, `app.js`: the mirror
 - `face.js`: turns face landmarks into thirteen numbers (head turn, open mouth, smile, brows, eyes)
