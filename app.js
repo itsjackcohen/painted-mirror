@@ -226,7 +226,8 @@ async function bytes(u, key, total) { const r = await fetch(u); if (!r.ok) throw
 async function bodies(kind, run, num) {                       // kind: 'solo' follows one person quickly; 'many' looks for up to four
   if (T1[kind]) return T1[kind];
   if (!V) { const [m, wasm] = [bytes('track/pose.task', 'pose', 5777746), bytes('track/vision_wasm_internal.wasm', 'wasm', 9437184)]; V = await import('./track/vision.mjs'); files = { model: await m, wasm: URL.createObjectURL(new Blob([await wasm], { type: 'application/wasm' })) }; }
-  const make = delegate => V.PoseLandmarker.createFromOptions({ wasmLoaderPath: new URL('track/vision_wasm_internal.js', document.baseURI).href, wasmBinaryPath: files.wasm }, { baseOptions: { modelAssetBuffer: files.model.slice(), delegate }, runningMode: run, numPoses: num, minPoseDetectionConfidence: num > 1 ? .4 : .5 });
+  const make = delegate => V.PoseLandmarker.createFromOptions({ wasmLoaderPath: new URL('track/vision_wasm_internal.js', document.baseURI).href, wasmBinaryPath: files.wasm }, { canvas: document.createElement('canvas'), baseOptions: { modelAssetBuffer: files.model.slice(), delegate },   // a canvas of our own: Safari refuses the hidden one it would make itself
+      runningMode: run, numPoses: num, minPoseDetectionConfidence: num > 1 ? .4 : .5 });
   try { T1[kind] = await make('GPU'); } catch { T1[kind] = await make('CPU'); } return T1[kind];
 }
 let mesh = null, meshGot = null;
