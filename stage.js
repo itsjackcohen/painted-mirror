@@ -6,9 +6,9 @@ const LAND = { yaw: 1.25, y: 1.3, lean: .42, hp: .1, aLs: .75, aRs: .6, aLo: .75
 export async function stage(phone) {
   const canvas = document.createElement('canvas'); canvas.id = 'man'; canvas.setAttribute('aria-hidden', 'true');
   const [geo, w] = await Promise.all([load('mannequin.bin'), fetch('walk.json').then(r => r.json())]); walks(w);
-  const m = new Mannequin(canvas, geo, phone ? 4 : 6), night = () => document.documentElement.dataset.theme === 'dark'; let act = null, down = null, want = null, dirty = false, seen = null, slow = 0, fine = 1, prev = 0;
+  const m = new Mannequin(canvas, geo, phone ? 4 : 6), night = () => document.documentElement.dusk ?? 0; let act = null, down = null, want = null, dirty = false, seen = null, slow = 0, fine = 1, prev = 0;
   // put his hips at a point of the canvas, one torso being u pixels long
-  const put = (J, px, py, u, tilt, floor, shade) => { m.view(J.h.x - (px - m.w / 2) / u, J.h.y - (J.h.z * sin(tilt) + (m.h / 2 - py) / u) / cos(tilt), u, tilt); m.pose(J); m.light(J.h, floor, shade * (night() ? 1.5 : 1)); m.draw(); };
+  const put = (J, px, py, u, tilt, floor, shade) => { m.view(J.h.x - (px - m.w / 2) / u, J.h.y - (J.h.z * sin(tilt) + (m.h / 2 - py) / u) / cos(tilt), u, tilt); m.pose(J); m.light(J.h, floor, shade * (1 + .5 * night())); m.draw(); };
 
   // ---------- the opening. o: size() mark() goal() ready() hang() land()
   function open(o) { act = { o, t: 0, a: 0, wait: 0, fly: 0, hung: false, last: 0, skip: false }; }
@@ -30,7 +30,7 @@ export async function stage(phone) {
     const d = fine * min(devicePixelRatio || 1, 2, Math.sqrt(4.5e6 / (w * h))); s.last = now; m.size(w, h, d);
     const { mx, fy, u } = o.mark(), g = s.hung ? o.goal() : null, far = (mx / u + 1.2) / cos(YAW), brake = .75, tw = (far - brake) / SPEED + 2 * brake / SPEED; s.t += dt;
     if (s.skip && o.ready()) { if (!s.hung) { s.hung = true; o.hang(); } finish(now); return; }
-    const cam = () => m.view(-(mx - w / 2) / u, (fy - h / 2) / (u * cos(TILT)), u, TILT), shade = .42 * (night() ? 1.5 : 1);
+    const cam = () => m.view(-(mx - w / 2) / u, (fy - h / 2) / (u * cos(TILT)), u, TILT), shade = .42 * (1 + .5 * night());
     const stroll = t => { const tb = (far - brake) / SPEED, q = clamp((t - tb) / (2 * brake / SPEED), 0, 1), x = t < tb ? SPEED * t : far - brake * (1 - q) ** 2, J = walk(STEP + (x - far) / CYCLE * 24, YAW), left = far - x; return shift(J, V(-left * cos(YAW), -lowest(J), -left * sin(YAW))); };
     if (s.t < tw) { const J = stroll(s.t); cam(); m.pose(J); m.light(J.h, 0, shade); m.draw(); return; }
     const k = g ? clamp((g.cx - mx) / (w * .3), -1, 1) : 1, dir = k < 0 ? -1 : 1;

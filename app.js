@@ -461,7 +461,7 @@ $('go').onclick = () => stream || mode === 'photo' ? keep() : startCam(); $('sid
 addEventListener('keydown', e => { if ($('wall').open || e.metaKey || e.ctrlKey || e.altKey) return; if (frozen) { if (e.key === 'Escape' || e.key === 'k') resume(); return; } if (e.key === 'v') $('view').click(); else if (e.key === 'ArrowRight' && (mode === 'photo' || mode === 'pose')) another(); else if (e.key === 'k' && mode !== 'load') keep(); else if (e.key === 'Escape' && (stream || mode === 'photo' || mode === 'pose')) stream ? stopCam() : back(); });
 $('row').addEventListener('keydown', e => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d && e.target === $('row')) { e.preventDefault(); $('row').scrollBy({ left: d * innerWidth * .6, behavior: 'smooth' }); } });
 if (document.fullscreenEnabled) { $('full').hidden = false; $('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => { $('full').hidden = true; }); }
-const shade = () => { ink = css('--ink'); man?.fresh(); lines(); }; addEventListener('themechange', shade);
+const shade = () => { ink = css('--ink'); man?.fresh(); lines(); }; addEventListener('themechange', shade); addEventListener('dusk', () => { man?.fresh(); if (posing()) lines(); });
 
 // ---------- hang the paintings: a first room at once; after that, whatever suits the pose jumps the queue
 const groups = { face: [] }, asking = [], line = [], arrivals = []; let ready = 0, base = [], wake = () => { }, asked0 = 0, quota = 48; const most = phone ? 700 : 2600;

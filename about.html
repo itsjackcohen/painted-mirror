@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>About Painted mirror</title>
-<meta name="description" content="How the mirror works, what happens to your picture, and every painting in it.">
+<meta name="description" content="A fun weekend project: a mirror made of paintings.">
 <meta name="theme-color" content="#f4f3f1">
 <script src="theme.js"></script>
 <link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icon.png">
@@ -22,14 +22,8 @@ a{color:inherit;text-decoration-color:color-mix(in srgb,var(--dim) 50%,transpare
 h1{font-size:34px;line-height:1.15;letter-spacing:-.022em;font-weight:600;margin:44px 0 18px;text-wrap:balance}
 h2{font-size:20px;letter-spacing:-.01em;font-weight:600;margin:46px 0 8px}
 p{margin:0 0 14px;text-wrap:pretty}
-input{width:100%;font:inherit;color:inherit;background:var(--field);border:1px solid var(--line);border-radius:12px;padding:11px 15px;margin:10px 0 6px;-webkit-appearance:none;appearance:none}
-input::placeholder{color:var(--dim)}
-#letters{display:flex;flex-wrap:wrap;gap:4px;margin:14px 0 4px -9px}#letters button{font:inherit;font-size:16px;color:var(--dim);background:none;border:0;border-radius:9px;min-width:36px;height:36px;padding:0 9px;cursor:pointer}#letters button:hover{color:var(--ink)}#letters button[aria-pressed=true]{background:var(--ink);color:var(--wall)}
-details{border-top:1px solid var(--line)}summary{display:flex;align-items:center;gap:10px;padding:11px 0;cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}summary b{font-weight:500;flex:1}summary em{font-style:normal;color:var(--dim);font-size:15px;font-variant-numeric:tabular-nums}
-summary::after{content:"";width:7px;height:7px;margin:0 4px 3px 2px;border:solid var(--dim);border-width:0 1.5px 1.5px 0;rotate:45deg;transition:rotate .2s}details[open]>summary::after{rotate:-135deg;margin-bottom:-4px}
-ul{list-style:none;margin:0;padding:0 0 12px}li{padding:5px 0;line-height:1.4;font-size:16px}li i{font-style:italic}li span{color:var(--dim);font-size:15px}#found li{padding:10px 0;border-top:1px solid var(--line)}#found li b{display:block;font-weight:500}
-.more{color:var(--dim);font-size:15px;padding:12px 0;border-top:1px solid var(--line);margin:0}.fine{color:var(--dim);font-size:14px;margin:56px 0 0}
-@media(prefers-reduced-motion:reduce){summary::after{transition:none}}
+ul{list-style:none;margin:0;padding:0}li{padding:4px 0}li a{text-decoration-color:color-mix(in srgb,var(--dim) 45%,transparent)}
+.sign{margin:26px 0 0}.fine{color:var(--dim);font-size:15px;margin:46px 0 0}
 </style>
 <script>
   window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
@@ -39,31 +33,19 @@ ul{list-style:none;margin:0;padding:0 0 12px}li{padding:5px 0;line-height:1.4;fo
 <body>
 <main>
  <div class="top"><a class="back" href="./"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>Mirror</a><button id="theme"></button></div>
- <h1>A mirror made of paintings</h1>
- <p>Smile, strike a pose or bring a friend, and the painting that matches takes your place. Hold still to turn the two of you into a picture you can send.</p>
- <p>Your camera and photos never leave your device.</p>
- <h2 id="n">The paintings</h2>
- <p>All public domain, from the National Gallery of Art, the Art Institute of Chicago, the Cleveland Museum of Art, the Smithsonian and Wikimedia Commons.</p>
- <input id="q" type="search" placeholder="Find a painter or a title" aria-label="Find a painter or a title" autocomplete="off">
- <div id="letters" role="group" aria-label="Painters by last name"></div>
- <div id="found" aria-live="polite"></div>
- <p class="fine">Made with ♥️ by Jack &amp; Mateus, with <a href="https://ai.google.dev/edge/mediapipe/solutions/guide">MediaPipe</a>, <a href="https://www.blender.org">Blender</a> and <a href="https://threejs.org">three.js</a> (<a href="licenses.txt">licences</a>). Visits are <a href="https://vercel.com/docs/analytics/privacy-policy">counted without cookies</a>.</p>
+ <h1>Hello!</h1>
+ <p>This was a fun weekend project with my nephew, made over one Christmas break afternoon. The idea is simple: you look in the mirror, and a painting looks back.</p>
+ <p>Try a big smile. Try a grumpy face. Take a step back and strike a pose, or squeeze a friend in next to you. Somewhere in a couple thousand paintings, somebody did it first. Hold still when you like the match, and the two of you become a picture you can send.</p>
+ <p class="sign">Made with ♥️ by Jack &amp; Mateus</p>
+ <h2>Where the paintings come from</h2>
+ <ul>
+  <li><a href="https://www.nga.gov">National Gallery of Art</a></li>
+  <li><a href="https://www.artic.edu">Art Institute of Chicago</a></li>
+  <li><a href="https://www.clevelandart.org">Cleveland Museum of Art</a></li>
+  <li><a href="https://www.si.edu">Smithsonian</a></li>
+  <li><a href="https://commons.wikimedia.org">Wikimedia Commons</a></li>
+ </ul>
+ <p class="fine">Your camera and photos never leave your device. We only count visits, without cookies.</p>
 </main>
-<script type="module">
-// every painting is credited: pick a letter, open a painter, or search. Nothing is listed until it is asked for
-const $ = i => document.getElementById(i), plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), el = (t, x = '') => { const e = document.createElement(t); e.textContent = x; return e; };
-try {
-  const rows = [...new Map((await (await fetch('paintings.json')).json()).slice(1).map(r => [r.u, r])).values()], by = new Map(), many = (n, w) => `${n.toLocaleString('en')} ${w}${n === 1 ? '' : 's'}`;
-  const last = a => /^(unknown|anonymous)/i.test(a) ? '' : plain(a.replace(/^(attributed to|after|workshop of|follower of|possibly|style of|circle of|probably)\s+/i, '').replace(/,.*$| \(.*$| (the|d\.) .*$/i, '')).split(' ').at(-1);
-  for (const r of rows) { const p = by.get(r.a) || { name: r.a, key: last(r.a), list: [] }; p.list.push(r); by.set(r.a, p); }
-  const painters = [...by.values()].sort((a, b) => a.key.localeCompare(b.key) || a.name.localeCompare(b.name)), letter = p => /^[a-z]/.test(p.key) ? p.key[0].toUpperCase() : 'Unknown', L = new Map(); for (const p of painters) L.set(letter(p), [...(L.get(letter(p)) || []), p]);
-  $('n').textContent = many(rows.length, 'painting');
-  const work = (r, who) => { const li = el('li'), a = el('a'); if (who) li.append(el('b', r.a)); if (/^https:\/\//.test(r.u)) a.href = r.u; a.target = '_blank'; a.rel = 'noopener'; a.append(el('i', r.t)); li.append(a, el('span', [r.y && ', ' + r.y, ' · ' + r.c].filter(Boolean).join(''))); return li; };
-  const open = l => { $('q').value = ''; for (const b of $('letters').children) b.setAttribute('aria-pressed', b.textContent === l); $('found').replaceChildren(...(L.get(l) || []).map(p => { const d = el('details'), s = el('summary'); s.append(el('b', p.name), el('em', p.list.length)); d.append(s); d.addEventListener('toggle', () => { if (d.open && !d.children[1]) { const u = el('ul'); u.append(...p.list.sort((a, b) => a.t.localeCompare(b.t)).map(r => work(r))); d.append(u); } }); return d; })); };
-  $('letters').append(...[...L.keys()].sort((a, b) => (a.length > 1) - (b.length > 1) || a.localeCompare(b)).map(l => { const b = el('button', l); b.type = 'button'; b.setAttribute('aria-pressed', false); b.onclick = () => b.getAttribute('aria-pressed') === 'true' ? open('') : open(l); return b; }));
-  for (const r of rows) r.k = plain(`${r.a} ${r.t} ${r.y} ${r.c}`);
-  $('q').addEventListener('input', e => { const w = plain(e.target.value).split(/\s+/).filter(Boolean); for (const b of $('letters').children) b.setAttribute('aria-pressed', false); if (!w.length) { $('found').replaceChildren(); return; } const hit = rows.filter(r => w.every(x => r.k.includes(x))), u = el('ul'); u.append(...hit.slice(0, 30).map(r => work(r, true))); const m = el('p', hit.length > 30 ? `and ${(hit.length - 30).toLocaleString('en')} more. Keep typing to narrow it down.` : hit.length ? '' : 'Nothing found.'); m.className = 'more'; $('found').replaceChildren(u, ...(m.textContent ? [m] : [])); });
-} catch { $('found').textContent = 'The list couldn’t be loaded. Try reloading the page.'; }
-</script>
 </body>
 </html>

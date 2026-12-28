@@ -1,7 +1,7 @@
-:root{--W:.75;color-scheme:light;--wall:#f8f7f5;--wallm:#eeedea;--wall2:#dad8d4;--ink:#1d1c1b;--on:#fff;--dim:#66635f;--key:#ffffffd9;--key2:#fff;--sh:#2a251f;--say:#1d1c1bbf;--gilt:url(frame-s.webp);--lamp:none;
+:root{--W:.75;color-scheme:light;--wall:#f8f7f5;--wallm:#eeedea;--wall2:#dad8d4;--ink:#1d1c1b;--on:#fff;--dim:#66635f;--key:#ffffffd9;--key2:#fff;--sh:#2a251f;--say:#1d1c1bbf;--gilt:url(frame-s.webp);--lb:1;--ls:1;
  --spring:linear(0,.009,.035 2.1%,.141,.281 6.7%,.723 12.9%,.938 16.7%,1.017,1.077,1.121,1.149 24.3%,1.159,1.163,1.161,1.154 29.9%,1.129 32.8%,1.051 39.6%,1.017 43.1%,.991,.977 51%,.974 53.8%,.975 57.1%,.997 69.8%,1.003 76.9%,1.004 83.8%,1)}
 /* at night the gallery lights are down, a lamp warms the wall behind the picture, and the frame turns to gilt */
-:root[data-theme=dark]{color-scheme:dark;--wall:#4a413a;--wallm:#25211e;--wall2:#0e0d0c;--ink:#f5f1ea;--on:#1d1a17;--dim:#b3aba1;--key:#ffffff1c;--key2:#ffffff33;--sh:#000;--say:#0b0a0ab8;--lamp:brightness(.84) saturate(.96)}
+:root[data-theme=dark]{color-scheme:dark;--wall:#4a413a;--wallm:#25211e;--wall2:#0e0d0c;--ink:#f5f1ea;--on:#1d1a17;--dim:#b3aba1;--key:#ffffff1c;--key2:#ffffff33;--sh:#000;--say:#0b0a0ab8;--lb:.84;--ls:.96}
 @media(min-width:700px) and (min-resolution:1.4dppx),(min-width:1500px){:root{--gilt:url(frame.webp)}}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html,body{height:100%;overflow:hidden;overscroll-behavior:none}
@@ -15,7 +15,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 #room{position:absolute;inset:0;overflow:hidden}
 .card{position:absolute;left:0;top:0;--fh:912px;width:calc(var(--W)*800px + 112px);height:912px;transition:width .5s cubic-bezier(.3,1.2,.4,1);transform-origin:0 0;will-change:transform;opacity:0;user-select:none;-webkit-user-select:none}
 /* the frame: both ends of one carved square, and the ornament between them over the join */
-.frame{position:absolute;inset:0;pointer-events:none;filter:var(--lamp);box-shadow:0 2px 3px color-mix(in srgb,var(--sh) 34%,transparent),0 20px 26px -8px color-mix(in srgb,var(--sh) 40%,transparent),0 64px 80px -26px color-mix(in srgb,var(--sh) 46%,transparent)}
+.frame{position:absolute;inset:0;pointer-events:none;filter:brightness(var(--lb)) saturate(var(--ls));box-shadow:0 2px 3px color-mix(in srgb,var(--sh) 34%,transparent),0 20px 26px -8px color-mix(in srgb,var(--sh) 40%,transparent),0 64px 80px -26px color-mix(in srgb,var(--sh) 46%,transparent)}
 .frame::before,.frame::after,.frame i{content:"";position:absolute;top:0;bottom:0;background:var(--gilt) 0/auto 100% no-repeat}.frame::before,.frame::after{width:calc(var(--fh)*.40132)}.frame::before{left:0;z-index:1}.frame::after{right:0;background-position:100%}
 .frame i{z-index:2;left:50%;width:calc(var(--fh)*.24123);translate:-50% 0;background-position:50%;-webkit-mask-image:linear-gradient(90deg,#0000,#000 4.5%,#000 95.5%,#0000);mask-image:linear-gradient(90deg,#0000,#000 4.5%,#000 95.5%,#0000)}
 .glass{position:absolute;inset:56px;overflow:hidden}
@@ -73,7 +73,6 @@ dialog[open]{display:flex;flex-direction:column;animation:rise .55s cubic-bezier
 header a{color:var(--dim);font-size:14px;text-decoration:none;padding:8px}header a:hover{color:var(--ink)}
 #credit{position:absolute;z-index:3;right:max(18px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 14px);margin:0;font-size:12px;line-height:1.2;color:var(--dim);white-space:nowrap;pointer-events:none}
 @media(max-width:840px){.bar{bottom:calc(env(safe-area-inset-bottom,0px) + 54px)}#credit{bottom:calc(env(safe-area-inset-bottom,0px) + 9px)}}
-::view-transition-old(root),::view-transition-new(root){animation-duration:.45s}
 /* the moment: two frames come together, and the wall around them becomes a print */
 #moment{position:absolute;inset:0;z-index:8;visibility:hidden}.still #moment{visibility:visible}
 #moment::before{content:"";position:absolute;inset:0;background:color-mix(in srgb,var(--wall2) 82%,#000);opacity:0;transition:opacity .5s}.printed #moment::before{opacity:.92}
