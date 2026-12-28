@@ -18,11 +18,11 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 .glass{position:absolute;inset:20px;overflow:hidden}
 .glass::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 0 1.5px #0005,inset 0 9px 16px -5px #0007,inset 7px 0 14px -7px #0005}
 .glass canvas,.glass video,.glass svg{position:absolute;top:0;left:calc(50% - var(--W)*400px);width:calc(var(--W)*800px);height:100%;display:block}
-.glass video{inset:auto;object-fit:fill;max-width:none;transform:scaleX(-1)}#you.free #youglass{background:#1d1c1b}
+.glass video{inset:auto;object-fit:fill;max-width:none;transform:scaleX(-1)}[data-view=large] #youglass{background:radial-gradient(circle at 50% 30%,var(--wall),var(--wallm))}#you.free #youglass{background:#1d1c1b}
 #you .frame{transition:border-color .4s}[data-view=large] #you .frame{border-color:var(--m1) var(--m2) var(--m3) var(--m4)}
 .hands{touch-action:none}.near{cursor:grab}.drag{cursor:grabbing}
 #paint{animation:hang .9s var(--spring) both}@keyframes hang{from{translate:0 -14px;scale:.985}}
-#you{z-index:2;touch-action:none}#you.free{cursor:pointer}
+#you{z-index:2;touch-action:none}#you.free,[data-view=large] #you{cursor:pointer}
 #ring rect{fill:none;stroke-width:9;stroke-dasharray:1;stroke-dashoffset:1}#ring{transition:opacity .35s}
 #cap{position:absolute;left:0;top:0;color:var(--ink);text-decoration:none;text-align:left;transition:opacity .25s;padding:2px 0}#cap.away{opacity:0;transition:none}
 #cap b,#cap span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#cap b{font-weight:600}#cap span{color:var(--dim)}#cap i{text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--dim) 45%,transparent);text-underline-offset:3px;text-decoration-thickness:1px}#cap:hover i{text-decoration-color:currentColor}

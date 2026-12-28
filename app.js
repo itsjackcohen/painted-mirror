@@ -1,4 +1,5 @@
 import { readFace, mirrorFace, WEIGHT, LINES } from './face.js';
+import { mannequin } from './figure.js';
 const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, phone = matchMedia('(pointer:coarse)').matches;
 const pic = $('pic'), lin = $('lines'), yol = $('youlines'), pc = pic.getContext('2d'), room = $('room'), H = 1, TALL = .75; let W = TALL;      // the mirror in its own units: 3 wide and 4 tall for one person, square for several
 // joints: 0 nose, then left/right pairs: 1 2 shoulders, 3 4 elbows, 5 6 wrists, 7 8 hips, 9 10 knees, 11 12 ankles
@@ -110,25 +111,33 @@ async function choose(force) {
 // ---------- the line figure: ink on an empty wall, white over a picture
 const HAND = [5, 6, 11, 12, 0, 3, 4, 9, 10]; let held = -1, grip = 0, ink = '#1d1c1b';
 const posing = () => mode === 'show' || mode === 'pose';
-function lines() {
+const wooden = (c, x, dx = 0) => { const u = c.height; mannequin(x, U.P[0].map(p => [(p[0] + dx) * u, p[1] * u]), document.documentElement.dataset.theme === 'dark' ? '#0009' : '#2a251f4d'); };
+function lines() {                                             // the mannequin stands in the empty frame; over a painting there are only handles, so that nothing covers it
   for (const c of [lin, yol]) {
     const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); if (!U) continue;
-    if (!((c === lin && (mode === 'load' || (posing() && view === 'large'))) || (c === yol && view === 'split'))) continue;
-    const over = c === lin ? !!cur : !posing() && mode !== 'load';
-    if (U.kind === 'face') features(x, c.width); else U.P.forEach(p => figure(x, c.width, over, p));
+    if (c === lin) { if (mode === 'load') wooden(c, x); else if (posing() && view === 'large') handles(x, c.width, U.P[0]); continue; }
+    if (posing()) { if (video) continue; wooden(c, x); if (view === 'split') touch(x, c.width, U.P[0]); }
+    else if (view === 'split' && mode !== 'load') { if (U.kind === 'face') features(x, c.width); else U.P.forEach(p => figure(x, c.width, p)); }
   }
 }
+const scale = w => Math.max(w / 800, .5 * Math.min(2, devicePixelRatio || 1));
+function handles(x, w, body) {                                 // five soft handles on the painting; the bones show only while you pull one
+  const u = w / W, q = scale(w); if (held >= 0) { x.globalAlpha = grip; figure(x, w, body); x.globalAlpha = 1; }
+  for (const i of [0, 5, 6, 11, 12]) { const [px, py] = body[i], r = (11 + (i === held ? 8 * grip : 0)) * q; x.shadowColor = '#0008'; x.shadowBlur = 12 * q; x.shadowOffsetY = 2 * q; x.beginPath(); x.arc(px * u, py * u, r, 0, 7); x.fillStyle = i === held ? '#fff' : '#ffffffd0'; x.fill(); x.shadowColor = 'transparent'; x.shadowBlur = x.shadowOffsetY = 0; }
+  pulse(x, w, body, '#fff');
+}
+function touch(x, w, body) {                                   // on the mannequin itself, only the hand you hold lights up
+  const u = w / W, q = scale(w); if (held >= 0 && held !== 7) { const p = body[held]; x.beginPath(); x.arc(p[0] * u, p[1] * u, (22 + 12 * grip) * q, 0, 7); x.strokeStyle = ink; x.globalAlpha = .55 * grip; x.lineWidth = 3 * q; x.stroke(); x.globalAlpha = 1; } pulse(x, w, body, ink);
+}
+function pulse(x, w, body, col) { if (mode !== 'show' || said !== hint || calm) return; const u = w / W, q = scale(w), t = (performance.now() / 1400) % 1, p = body[6]; x.beginPath(); x.arc(p[0] * u, p[1] * u, (14 + 38 * t) * q, 0, 7); x.strokeStyle = col; x.globalAlpha = (1 - t) * .8; x.lineWidth = 4 * q; x.stroke(); x.globalAlpha = 1; }
 function features(x, w) {                                     // the face as the mirror reads it
   const u = w / W, L = U.lm, q = Math.max(w / 800, .5 * Math.min(2, devicePixelRatio || 1)); x.lineJoin = x.lineCap = 'round';
   for (const [c, t] of [['#0000004a', 5], ['#fff', 2.4]]) { x.strokeStyle = c; x.lineWidth = t * q; x.beginPath(); for (const l of LINES) l.forEach((i, n) => n ? x.lineTo(L[i][0] * u, L[i][1] * u) : x.moveTo(L[i][0] * u, L[i][1] * u)); x.stroke(); }
 }
-function figure(x, w, over, body) {
-  const u = w / W, q = Math.max(w / 800, .5 * Math.min(2, devicePixelRatio || 1)), P = body.map(p => [p[0] * u, p[1] * u, p[2]]), s = mid(P, 1, 2), h = mid(P, 7, 8), side = mode === 'load', nose = [s[0] + (P[0][0] - s[0]) * .45, P[0][1], P[0][2]];
-  const seg = side ? [[s, h], [s, nose], ...LIMB.map(([a, b]) => [P[a], P[b]])] : [[P[1], P[2]], [P[7], P[8]], [P[1], P[7]], [P[2], P[8]], ...LIMB.map(([a, b]) => [P[a], P[b]]), [s, P[0]]]; x.lineCap = x.lineJoin = 'round';
-  for (const [c, t] of over ? [['#00000052', 10], ['#fff', 5]] : [[ink, side ? 9 : 6]]) { x.strokeStyle = c; x.lineWidth = t * q; x.beginPath(); for (const [a, b] of seg) if (Math.min(a[2], b[2]) > .4) { x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); } x.stroke(); }
-  if (side) { x.beginPath(); x.arc(nose[0], nose[1] + 4 * q, 24 * q, 0, 7); x.fillStyle = ink; x.fill(); return; }
-  for (let i = 0; i < 13; i++) if (P[i][2] > .4) { const big = posing() && [0, 5, 6, 11, 12].includes(i), r = (big ? 16 + (i === held ? 9 * grip : 0) : 5) * q; if (big && over) { x.shadowColor = '#0007'; x.shadowBlur = 14 * q; x.shadowOffsetY = 3 * q; } x.beginPath(); x.arc(P[i][0], P[i][1], r, 0, 7); x.fillStyle = over ? '#fff' : ink; x.fill(); x.shadowColor = 'transparent'; x.shadowOffsetY = x.shadowBlur = 0; }
-  if (mode === 'show' && said === hint && !calm) { const t = (performance.now() / 1400) % 1, p = P[6]; x.beginPath(); x.arc(p[0], p[1], (16 + 38 * t) * q, 0, 7); x.strokeStyle = over ? '#fff' : ink; x.globalAlpha = (1 - t) * .8; x.lineWidth = 4 * q; x.stroke(); x.globalAlpha = 1; }
+function figure(x, w, body) {                                  // thin white bones, over a picture
+  const u = w / W, q = scale(w), a0 = x.globalAlpha, P = body.map(p => [p[0] * u, p[1] * u, p[2]]), s = mid(P, 1, 2), seg = [[P[1], P[2]], [P[7], P[8]], [P[1], P[7]], [P[2], P[8]], ...LIMB.map(([a, b]) => [P[a], P[b]]), [s, P[0]]]; x.lineCap = x.lineJoin = 'round';
+  for (const [c, t] of [['#00000052', 9], ['#fff', 4]]) { x.strokeStyle = c; x.lineWidth = t * q; x.beginPath(); for (const [a, b] of seg) if (Math.min(a[2], b[2]) > .4) { x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); } x.stroke(); }
+  x.fillStyle = '#fff'; for (const p of P) if (p[2] > .4) { x.beginPath(); x.arc(p[0], p[1], 5 * q, 0, 7); x.fill(); } x.globalAlpha = a0;
 }
 const T = .21, LEN = { arm: .62 * T, fore: .56 * T, thigh: .88 * T, shin: .86 * T };
 function proportion() {                                       // give the figure its full limb lengths back before it is posed by hand
@@ -180,7 +189,7 @@ function shape(w) {                                            // the frame open
 }
 function dress() { room.style.setProperty('--W', W); $('ring').setAttribute('viewBox', `0 0 ${800 * W} 800`); for (const q of document.querySelectorAll('#ring rect')) q.setAttribute('width', 800 * W - 10); }
 function arrange() {
-  const cd = wideCard(), vw = room.clientWidth, vh = room.clientHeight, safe = parseFloat(getComputedStyle($('bar')).bottom) || 34, top = 46, capH = 54, bar = 68 + safe + 14, gut = Math.max(16, vw * .04), aw = vw - 2 * gut, ah = Math.max(180, vh - top - capH - bar), p = A.paint, y = A.you, has = mode === 'cam' || mode === 'photo' || waiting;
+  const cd = wideCard(), vw = room.clientWidth, vh = room.clientHeight, safe = parseFloat(getComputedStyle($('bar')).bottom) || 34, top = 46, capH = 54, bar = 68 + safe + 14, gut = Math.max(16, vw * .04), aw = vw - 2 * gut, ah = Math.max(180, vh - top - capH - bar), p = A.paint, y = A.you, has = mode !== 'load';
   if (view === 'large') {
     p.ts = Math.min(aw / cd, ah / 840, 1.3); p.tx = (vw - cd * p.ts) / 2; p.ty = top + (ah - 840 * p.ts) / 2; const s = p.ts * clamp(96 / (cd * p.ts), .29, .36), m = p.ts * 20 + Math.max(8, p.ts * 16);
     if (has) { y.ts = s; y.tx = corner[0] ? p.tx + cd * p.ts - cd * s - m : p.tx + m; y.ty = corner[1] ? p.ty + 840 * p.ts - 840 * s - m : p.ty + m; y.to = 1; } else { y.ts = .06; y.tx = vw / 2 - 19; y.ty = vh - safe - 60; y.to = 0; }
@@ -205,7 +214,7 @@ function move(dt) {
 }
 {
   const y = $('you'), c = A.you;                              // flick the small picture to any corner; tap it to stand side by side
-  y.addEventListener('pointerdown', e => { if (posing() || mode === 'load') return; pull = { x: e.clientX, y: e.clientY, ox: c.x, oy: c.y, t: performance.now(), far: 0 }; c.vx = c.vy = 0; y.setPointerCapture(e.pointerId); });
+  y.addEventListener('pointerdown', e => { if (mode === 'load' || held >= 0) return; pull = { x: e.clientX, y: e.clientY, ox: c.x, oy: c.y, t: performance.now(), far: 0 }; c.vx = c.vy = 0; y.setPointerCapture(e.pointerId); });
   y.addEventListener('pointermove', e => { if (!pull) return; const dx = e.clientX - pull.x, dy = e.clientY - pull.y, now = performance.now(), dt = Math.max(8, now - pull.t) / 1000; pull.far = Math.max(pull.far, Math.hypot(dx, dy)); if (view === 'split') return; const nx = pull.ox + dx, ny = pull.oy + dy; c.vx = .6 * c.vx + .4 * (nx - c.x) / dt; c.vy = .6 * c.vy + .4 * (ny - c.y) / dt; c.x = nx; c.y = ny; c.still = false; pull.t = now; });
   const end = () => { if (!pull) return; const tap = pull.far < 7; pull = null; if (tap) look(view === 'large' ? 'split' : 'large'); else if (view === 'large') { const p = A.paint; corner = [c.x + wideCard() / 2 * c.s + c.vx * .18 > p.tx + wideCard() / 2 * p.ts ? 1 : 0, c.y + 420 * c.s + c.vy * .18 > p.ty + 420 * p.ts ? 1 : 0]; arrange(); } };
   y.addEventListener('pointerup', end); y.addEventListener('pointercancel', end);
@@ -320,7 +329,7 @@ for (const i of ['photo', 'snap']) $(i).addEventListener('change', e => { const 
 
 // ---------- keep a painting, with the picture of you that it answered
 const kept = [];
-function snapYou() { const c = document.createElement('canvas'); const w = c.width = 1000 * W; c.height = 1000; const x = c.getContext('2d'); if (mode === 'cam' && video) { const a = video.videoWidth, b = video.videoHeight, k = Math.max(w / a, 1000 / b) * zoom; x.fillStyle = '#1d1c1b'; x.fillRect(0, 0, w, 1000); x.translate(w, 0); x.scale(-1, 1); x.drawImage(video, (w - a * k) / 2, (1000 - b * k) / 2, a * k, b * k); return c; } if (mode === 'photo') { x.drawImage($('photoview'), 0, 0, w, 1000); return c; } return null; }
+function snapYou() { const c = document.createElement('canvas'); const w = c.width = 1000 * W; c.height = 1000; const x = c.getContext('2d'); if (mode === 'cam' && video) { const a = video.videoWidth, b = video.videoHeight, k = Math.max(w / a, 1000 / b) * zoom; x.fillStyle = '#1d1c1b'; x.fillRect(0, 0, w, 1000); x.translate(w, 0); x.scale(-1, 1); x.drawImage(video, (w - a * k) / 2, (1000 - b * k) / 2, a * k, b * k); return c; } if (mode === 'photo') { x.drawImage($('photoview'), 0, 0, w, 1000); return c; } if (posing()) { const g = x.createRadialGradient(w / 2, 300, 0, w / 2, 300, 900); g.addColorStop(0, css('--wall')); g.addColorStop(1, css('--wallm')); x.fillStyle = g; x.fillRect(0, 0, w, 1000); wooden(c, x); return c; } return null; }
 function keep() {
   if (!cur || mode === 'load') return; const c = document.createElement('canvas'), cd = wideCard(); c.width = 1000 * W; c.height = 1000; lay(c.getContext('2d'), c.width, cur.b, cur);
   const same = kept.findIndex(o => o.k === cur.k); if (same >= 0) kept.splice(same, 1); kept.unshift({ k: cur.k, wide: W, pic: c, you: snapYou() }); if (kept.length > (phone ? 16 : 40)) kept.pop(); if (mode === 'cam') say('Kept', 1100);
@@ -383,7 +392,8 @@ async function give(blob, name) {                              // the phone's ow
 }
 
 // ---------- controls
-function setMode(m) { mode = m; rank = 0; deck = null; if (m !== 'photo') $('photoview').hidden = true; $('next').classList.toggle('off', m !== 'photo' && m !== 'pose'); $('you').classList.toggle('free', m === 'cam' || m === 'photo'); if (m === 'show') t0 = performance.now(); viewWord(); arrange(); }
+let first = true;                                              // when the first painting appears, the mannequin steps aside into its own small picture
+function setMode(m) { mode = m; rank = 0; deck = null; if (m !== 'photo') $('photoview').hidden = true; $('next').classList.toggle('off', m !== 'photo' && m !== 'pose'); $('you').classList.toggle('free', m === 'cam' || m === 'photo'); if (m === 'show') t0 = performance.now(); viewWord(); if (first && m !== 'load') { first = false; Object.assign(A.you, { x: A.paint.x, y: A.paint.y, s: A.paint.s, o: 1 }); } arrange(); }
 const viewWord = () => { icon($('view'), view === 'large' ? 'split' : 'large'); $('viewword').textContent = view === 'large' ? 'Side by side' : 'Large'; };
 function look(v) { view = v; viewWord(); arrange(); store.set('mirror-view', v); }
 function back() { shape(TALL); from = U?.kind === 'body' && U.P.length === 1 && U.P[0].every(p => p[2] > .4) ? U.P[0] : null; setMode('show'); state('off'); say(hint); }
