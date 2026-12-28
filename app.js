@@ -304,15 +304,22 @@ async function startCam() {
   try { stream = await lens(); }
   catch (e) { waiting = false; blind(); state('off'); arrange(); say(e?.name === 'NotFoundError' ? 'No camera found. Take or choose a photo instead.' : 'The camera is blocked for this page. Allow it in your browser, or tap again to take a photo.', 7000); return; }
   try {
-    video = document.createElement('video'); video.playsInline = true; video.muted = true; video.srcObject = stream; video.classList.toggle('rear', rear); await video.play(); $('photoview').hidden = true; $('youglass').prepend(video); if (man) man.canvas.hidden = true; zoom = 1; frameVideo(video.videoWidth, video.videoHeight); arrange();
+    video = await glass(stream); $('photoview').hidden = true; $('youglass').prepend(video); if (man) man.canvas.hidden = true; zoom = 1; upright(video); arrange();
     told1(); await readers(); if (!stream) return; arc(1); U = null; rest = myLook = null; zoom = 1; quiet = 0; log = []; crowd = near = false; count = 1; shape(TALL); setMode('cam'); state('on'); awake(true); lost = performance.now(); say(quest ? quest.tip : rear ? 'Point it at somebody' : 'Make a face, or step back and strike a pose', quest ? 7000 : 5000); if (quest) quest.at = performance.now() + 5500; if (phone) navigator.mediaDevices.enumerateDevices().then(l => { cams = l.filter(d => d.kind === 'videoinput').length; fifth(); }).catch(() => { });
     seer.warm('many').then(() => crowds = true).catch(() => { });
   } catch (e) { stopCam(); say(sorry, 6000); } finally { waiting = false; arrange(); }
 }
 async function lens() { const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: rear ? 'environment' : 'user', width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false }), f = s.getVideoTracks()[0]?.getSettings?.().facingMode; if (f) rear = f === 'environment'; eye++; return s; }      // what comes back can be the other camera, if there is only one
+async function glass(s) { const v = document.createElement('video'); v.playsInline = true; v.muted = true; v.srcObject = s; v.className = rear ? 'rear new' : 'new'; await v.play(); return v; }
+// An iPhone's cameras lie on their sides, and Safari turns the picture as it shows it. When the size is not new to it, it can turn the picture and forget its box, which squashes everybody.
+// So every camera gets a picture element of its own, its size is changed by a hair a few times in the first second, and it is only shown once that has begun
+function upright(v) {
+  const fit = () => { if (v === video && v.videoWidth) frameVideo(v.videoWidth, v.videoHeight); }, again = () => { if (v !== video) return; fit(); v.style.height = `calc(${v.style.height} + 1px)`; void v.offsetHeight; requestAnimationFrame(fit); };
+  again(); for (const t of [90, 300, 700, 1300]) setTimeout(again, t); v.onresize = again; setTimeout(() => v.classList.remove('new'), 170);
+}
 async function turn() {                                        // the other side of the phone. That picture is not a mirror, so it is shown the right way round
   if (!stream || waiting || frozen || mode !== 'cam') return; waiting = true; const was = rear; rear = !was; eye++; ringTo(0); stream.getTracks().forEach(t => t.stop()); $('youglass').animate([{ scale: '1 1' }, { scale: '0 1' }, { scale: '1 1' }], { duration: calm ? 1 : 460, easing: 'ease-in-out' });
-  try { let s; try { s = await lens(); } catch { rear = was; s = await lens(); } if (!video) { s.getTracks().forEach(t => t.stop()); return; } stream = s; video.srcObject = s; await video.play(); video.classList.toggle('rear', rear); seen = -1; rest = myLook = U = null; tape = []; log = []; quiet = 0; crowd = near = false; count = 1; zoom = 1; shape(TALL); frameVideo(video.videoWidth, video.videoHeight); lost = performance.now(); if (rear === was) { cams = 1; fifth(); say('This is the only camera here', 3000); } else say(rear ? 'Point it at somebody' : 'Make a face, or step back and strike a pose', 4000); }
+  try { let s; try { s = await lens(); } catch { rear = was; s = await lens(); } if (!video) { s.getTracks().forEach(t => t.stop()); return; } stream = s; const v = await glass(s); if (!video) return; video.srcObject = null; video.replaceWith(v); video = v; seen = -1; rest = myLook = U = null; tape = []; log = []; quiet = 0; crowd = near = false; count = 1; zoom = 1; shape(TALL); upright(v); lost = performance.now(); if (rear === was) { cams = 1; fifth(); say('This is the only camera here', 3000); } else say(rear ? 'Point it at somebody' : 'Make a face, or step back and strike a pose', 4000); }
   catch (e) { console.warn(e); stopCam(); say('The camera stopped. Tap it to start again.', 5000); } finally { waiting = false; }
 }
 let lamp = null, away = 0;                                      // while the camera is on the screen stays awake; and if you leave the page for a minute, the camera goes off by itself
