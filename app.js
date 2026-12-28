@@ -198,22 +198,28 @@ function shape(w) {                                            // the frame open
 }
 function dress() { room.style.setProperty('--W', W); $('ring').setAttribute('viewBox', `0 0 ${800 * W} 800`); for (const q of document.querySelectorAll('#ring rect')) q.setAttribute('width', 800 * W - 10); }
 function arrange() {
-  const cd = wideCard(), vw = room.clientWidth, vh = room.clientHeight, safe = parseFloat(getComputedStyle($('bar')).bottom) || 34, top = 46, capH = 54, bar = 68 + safe + 14, gut = Math.max(10, vw * .035), aw = vw - 2 * gut, ah = Math.max(180, vh - top - capH - bar), p = A.paint, y = A.you, has = mode !== 'load' || !!man;
+  const cd = wideCard(), vw = room.clientWidth, vh = room.clientHeight, p = A.paint, y = A.you, has = mode !== 'load' || !!man; low = vh < 520 && vw > vh * 1.2; document.body.classList.toggle('low', low); document.body.dataset.view = view;      // low: a phone on its side, where the controls stand in a column on the right
+  const bar = $('bar'), key = $('go').offsetHeight || 68, words = parseFloat(getComputedStyle($('cap')).fontSize) * 2.7 + 4, big = view === 'large', st = getComputedStyle(bar), safe = low ? 0 : parseFloat(st.bottom) || 34, side = low ? key + 2 * (parseFloat(st.right) || 14) : 0, left = low && big ? 226 : 0, edge = low ? 14 : Math.max(10, vw * .035), room2 = low ? 0 : clamp(vh * .027, 14, 30);
+  const top = low ? big ? 12 : 44 : 46 + clamp((vh - 720) * .03, 0, 16), foot = low ? big ? 12 : words + 20 : 13 + words + room2 + key + safe, aw = vw - left - side - (low ? big ? 0 : 2 * edge : 2 * edge), ah = Math.max(150, vh - top - foot), midX = left + (vw - left - side) / 2;
   if (view === 'large') {
-    p.ts = Math.min(aw / cd, ah / CH, 1.3); p.tx = (vw - cd * p.ts) / 2; p.ty = top + (ah - CH * p.ts) / 2; const s = p.ts * clamp(104 / (cd * p.ts), .29, .36), m = p.ts * B + Math.max(7, p.ts * 14);
-    if (has) { y.ts = s; y.tx = corner[0] ? p.tx + cd * p.ts - cd * s - m : p.tx + m; y.ty = corner[1] ? p.ty + CH * p.ts - CH * s - m : p.ty + m; y.to = 1; } else { y.ts = .06; y.tx = vw / 2 - 19; y.ty = vh - safe - 60; y.to = 0; }
+    p.ts = Math.min(aw / cd, ah / CH, 1.3); p.tx = midX - cd * p.ts / 2; p.ty = top + (ah - CH * p.ts) / 2; const s = p.ts * clamp(104 / (cd * p.ts), .29, .36), m = p.ts * B + Math.max(7, p.ts * 14);
+    if (has) { y.ts = s; y.tx = corner[0] ? p.tx + cd * p.ts - cd * s - m : p.tx + m; y.ty = corner[1] ? p.ty + CH * p.ts - CH * s - m : p.ty + m; y.to = 1; } else { y.ts = .06; y.tx = midX - 19; y.ty = vh - safe - 60; y.to = 0; }
   } else {
     const g = clamp(vw * .022, 10, 34), row = Math.min((aw - g) / (2 * cd), ah / CH, 1.15), col = Math.min(aw / cd, (ah - g) / (2 * CH), 1.15); stacked = W > TALL && col > row; p.ts = y.ts = stacked ? col : row; y.to = 1; const w = 2 * cd * p.ts + g, h = 2 * CH * p.ts + g;
-    if (stacked) { p.tx = y.tx = (vw - cd * p.ts) / 2; y.ty = top + (ah - h) / 2; p.ty = y.ty + CH * p.ts + g; } else { y.tx = (vw - w) / 2; p.tx = y.tx + cd * p.ts + g; p.ty = y.ty = top + (ah - CH * p.ts) / 2; }
+    if (stacked) { p.tx = y.tx = midX - cd * p.ts / 2; y.ty = top + (ah - h) / 2; p.ty = y.ty + CH * p.ts + g; } else { y.tx = midX - w / 2; p.tx = y.tx + cd * p.ts + g; p.ty = y.ty = top + (ah - CH * p.ts) / 2; }
   }
-  if (frozen) { const { p: q } = frozen, room4 = 68 + safe + 34, z = Math.min((vw - Math.max(16, vw * .05)) / q.W, (vh - 30 - room4) / q.H, 1.05), x0 = (vw - q.W * z) / 2, y0 = 18 + (vh - 30 - room4 - q.H * z) / 2; frozen.at = [x0, y0, z]; p.ts = y.ts = z; y.tx = x0 + q.L * z; p.tx = x0 + q.R * z; p.ty = y.ty = y0 + q.top * z; y.to = 1; Object.assign($('print').style, { width: q.W * z + 'px', height: q.H * z + 'px', transform: `translate(${x0}px,${y0}px)` }); }
+  if (frozen) { const { p: q } = frozen, pad = low ? 12 : clamp(vh * .032, 14, 40), room4 = low ? 0 : key + safe + 10, z = Math.min((vw - side - Math.max(16, vw * .05)) / q.W, (vh - 2 * pad - room4) / q.H, 1.05), x0 = (vw - side - q.W * z) / 2, y0 = pad + (vh - 2 * pad - room4 - q.H * z) / 2; frozen.at = [x0, y0, z]; p.ts = y.ts = z; y.tx = x0 + q.L * z; p.tx = x0 + q.R * z; p.ty = y.ty = y0 + q.top * z; y.to = 1; Object.assign($('print').style, { width: q.W * z + 'px', height: q.H * z + 'px', transform: `translate(${x0}px,${y0}px)` }); }
   p.to = hung ? 1 : 0; if (!hung) y.to = 0; for (const c of [p, y]) c.still = false; if (!placed) { placed = true; for (const c of [p, y]) Object.assign(c, { x: c.tx, y: c.ty, s: c.ts, o: c.to }); }
-  const cw = cd * p.ts, wide = cw >= 300 || view === 'large' || stacked; room.dataset.view = view; $('cap').style.transform = `translate(${(wide ? p.tx + 3 : y.tx)}px,${p.ty + CH * p.ts + 13}px)`; $('cap').style.width = (wide ? cw - 6 : vw - 2 * y.tx) + 'px';
+  const cw = cd * p.ts, wide = cw >= 300 || view === 'large' || stacked; room.dataset.view = view; const aside = low && big, under = low && !big; $('cap').classList.toggle('right', view === 'split' && !wide && !under); $('cap').style.transform = aside ? `translate(max(18px, env(safe-area-inset-left, 0px)),${vh - $('credit').offsetHeight - 26}px) translateY(-100%)` : `translate(${(wide || under ? p.tx + 3 : y.tx)}px,${p.ty + CH * p.ts + 13}px)`; $('cap').style.width = (aside ? p.tx - 40 : under ? vw - side - p.tx - 12 : wide ? cw - 6 : vw - side - 2 * y.tx) + 'px';
   const d = Math.min(2, devicePixelRatio || 1), r = Math.max(120, Math.round(800 * W * p.ts * d)), ry = Math.max(120, Math.round(800 * W * (y.to ? y.ts : p.ts) * d)), tall = v => Math.round(v / W);
   if (pic.width !== r || pic.height !== tall(r)) { for (const c of [pic, lin]) { c.width = r; c.height = tall(r); } paint(); } if (yol.width !== ry || yol.height !== tall(ry)) { yol.width = ry; yol.height = tall(ry); } lines(); placeSay();
 }
-let stacked = false;
-function placeSay() { const p = A.paint, y = A.you, cd = wideCard(), both = view === 'split' && !stacked, c = both ? (p.tx + cd * p.ts + y.tx) / 2 : p.tx + cd / 2 * p.ts, above = both && p.ty > 106; $('say').style.transform = `translate(calc(${c}px - 50%),${above ? p.ty - 16 : p.ty + (both ? B * p.ts + 10 : (CH - B) * p.ts - 14)}px) translateY(${both && !above ? 0 : -100}%)`; }
+let stacked = false, low = false;
+function placeSay() {                                          // the hint sits low on the picture you can touch, or above the pair when there is room there
+  const p = A.paint, y = A.you, cd = wideCard(), both = view === 'split' && !stacked, above = both && p.ty > 106, c = above ? p : both ? y : p, x = above ? (p.tx + cd * p.ts + y.tx) / 2 : c.tx + cd / 2 * c.ts;
+  const q = $('say'); q.style.setProperty('--fit', (above ? 400 : Math.max(132, (cd - 2 * B) * c.ts - 14)) + 'px'); q.style.width = ''; if (q.firstChild && q.offsetHeight > 48) { const g = document.createRange(); g.selectNodeContents(q); const L = [...g.getClientRects()], w = Math.max(0, ...L.map(v => v.width)); if (L.length > 1 && w) q.style.width = Math.ceil(w) + 2 * parseFloat(getComputedStyle(q).paddingLeft) + 2 + 'px'; }      // on two lines, it hugs its words
+  q.style.transform = `translate(calc(${x}px - 50%),${above ? p.ty - 16 : c.ty + (CH - B) * c.ts - clamp(c.ts * 26, 7, 16)}px) translateY(-100%)`;
+}
 function move(dt) {
   for (const n of ['paint', 'you']) {
     const c = A[n]; if (c.still) continue; const k = calm ? 4000 : 230, z = calm ? 130 : 25; let e = 0;
