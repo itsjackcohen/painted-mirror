@@ -304,28 +304,30 @@ async function startCam() {
   try { stream = await lens(); }
   catch (e) { waiting = false; blind(); state('off'); arrange(); say(e?.name === 'NotFoundError' ? 'No camera found. Take or choose a photo instead.' : 'The camera is blocked for this page. Allow it in your browser, or tap again to take a photo.', 7000); return; }
   try {
-    video = await glass(stream); $('photoview').hidden = true; $('youglass').prepend(video); if (man) man.canvas.hidden = true; zoom = 1; upright(video); arrange();
+    video = await glass(stream); $('photoview').hidden = true; $('youglass').prepend(video); if (man) man.canvas.hidden = true; zoom = 1; show(video); arrange();
     told1(); await readers(); if (!stream) return; arc(1); U = null; rest = myLook = null; zoom = 1; quiet = 0; log = []; crowd = near = false; count = 1; shape(TALL); setMode('cam'); state('on'); awake(true); lost = performance.now(); say(quest ? quest.tip : rear ? 'Point it at somebody' : 'Make a face, or step back and strike a pose', quest ? 7000 : 5000); if (quest) quest.at = performance.now() + 5500; if (phone) navigator.mediaDevices.enumerateDevices().then(l => { cams = l.filter(d => d.kind === 'videoinput').length; fifth(); }).catch(() => { });
     seer.warm('many').then(() => crowds = true).catch(() => { });
   } catch (e) { stopCam(); say(sorry, 6000); } finally { waiting = false; arrange(); }
 }
 async function lens() { const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: rear ? 'environment' : 'user', width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false }), f = s.getVideoTracks()[0]?.getSettings?.().facingMode; if (f) rear = f === 'environment'; eye++; return s; }      // what comes back can be the other camera, if there is only one
-async function glass(s) { const v = document.createElement('video'); v.playsInline = true; v.muted = true; v.srcObject = s; v.className = rear ? 'rear new' : 'new'; await v.play(); return v; }
-// An iPhone's cameras lie on their sides, and Safari turns the picture as it shows it. When the size is not new to it, it can turn the picture and forget its box, which squashes everybody.
-// So every camera gets a picture element of its own, its size is changed by a hair a few times in the first second, and it is only shown once that has begun
-function upright(v) {
-  const fit = () => { if (v === video && v.videoWidth) frameVideo(v.videoWidth, v.videoHeight); }, again = () => { if (v !== video) return; fit(); v.style.height = `calc(${v.style.height} + 1px)`; void v.offsetHeight; requestAnimationFrame(fit); };
-  again(); for (const t of [90, 300, 700, 1300]) setTimeout(again, t); v.onresize = again; setTimeout(() => v.classList.remove('new'), 170);
+async function glass(s) { const v = document.createElement('video'); v.playsInline = true; v.muted = true; v.srcObject = s; v.className = rear ? 'rear' : ''; await v.play(); return v; }
+// An iPhone's cameras lie on their sides, and its own video display can turn the picture without turning the box it is in, which squashes everybody. So on those the video stays out of sight,
+// and every new frame of it is drawn on a canvas instead: the same upright picture that the readers get
+const APPLE = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); let drawn = -1;
+function camera(x, w, h) { const a = video.videoWidth, b = video.videoHeight, k = Math.max(w / a, h / b) * zoom; x.setTransform(1, 0, 0, 1, 0, 0); if (zoom < 1) { x.fillStyle = '#1d1c1b'; x.fillRect(0, 0, w, h); } if (!rear) x.setTransform(-1, 0, 0, 1, w, 0); x.drawImage(video, (w - a * k) / 2, (h - b * k) / 2, a * k, b * k); x.setTransform(1, 0, 0, 1, 0, 0); }
+function show(v) { const c = $('camview'), fit = () => v === video && v.videoWidth && frameVideo(v.videoWidth, v.videoHeight); fit(); v.onresize = fit; v.classList.toggle('under', APPLE); c.hidden = !APPLE; drawn = -1; }
+function redraw() {                                            // called with every turn of the page's clock while the camera is on
+  if (!video || !APPLE || frozen || video.readyState < 2 || !video.videoWidth) return; const c = $('camview'), fresh = c.width !== yol.width || c.height !== yol.height; if (!fresh && drawn === video.currentTime) return; if (fresh) { c.width = yol.width; c.height = yol.height; } drawn = video.currentTime; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; camera(x, c.width, c.height);
 }
 async function turn() {                                        // the other side of the phone. That picture is not a mirror, so it is shown the right way round
   if (!stream || waiting || frozen || mode !== 'cam') return; waiting = true; const was = rear; rear = !was; eye++; ringTo(0); stream.getTracks().forEach(t => t.stop()); $('youglass').animate([{ scale: '1 1' }, { scale: '0 1' }, { scale: '1 1' }], { duration: calm ? 1 : 460, easing: 'ease-in-out' });
-  try { let s; try { s = await lens(); } catch { rear = was; s = await lens(); } if (!video) { s.getTracks().forEach(t => t.stop()); return; } stream = s; const v = await glass(s); if (!video) return; video.srcObject = null; video.replaceWith(v); video = v; seen = -1; rest = myLook = U = null; tape = []; log = []; quiet = 0; crowd = near = false; count = 1; zoom = 1; shape(TALL); upright(v); lost = performance.now(); if (rear === was) { cams = 1; fifth(); say('This is the only camera here', 3000); } else say(rear ? 'Point it at somebody' : 'Make a face, or step back and strike a pose', 4000); }
+  try { let s; try { s = await lens(); } catch { rear = was; s = await lens(); } if (!video) { s.getTracks().forEach(t => t.stop()); return; } stream = s; const v = await glass(s); if (!video) return; video.srcObject = null; video.replaceWith(v); video = v; seen = -1; rest = myLook = U = null; tape = []; log = []; quiet = 0; crowd = near = false; count = 1; zoom = 1; shape(TALL); show(v); lost = performance.now(); if (rear === was) { cams = 1; fifth(); say('This is the only camera here', 3000); } else say(rear ? 'Point it at somebody' : 'Make a face, or step back and strike a pose', 4000); }
   catch (e) { console.warn(e); stopCam(); say('The camera stopped. Tap it to start again.', 5000); } finally { waiting = false; }
 }
 let lamp = null, away = 0;                                      // while the camera is on the screen stays awake; and if you leave the page for a minute, the camera goes off by itself
 const awake = async on => { try { if (!on) { const l = lamp; lamp = null; await l?.release(); } else if (!lamp && navigator.wakeLock && document.visibilityState === 'visible') { lamp = await navigator.wakeLock.request('screen'); lamp.addEventListener('release', () => lamp = null); } } catch { } };
 document.addEventListener('visibilitychange', () => { clearTimeout(away); if (document.visibilityState === 'hidden') { if (stream) away = setTimeout(stopCam, 60000); } else if (stream) awake(true); });
-function stopCam() { awake(false); clearTimeout(away); stream?.getTracks().forEach(t => t.stop()); stream = null; video?.remove(); video = null; quest = null; state('off'); rung = -1; ringTo(0); back(); }
+function stopCam() { awake(false); clearTimeout(away); stream?.getTracks().forEach(t => t.stop()); stream = null; video?.remove(); video = null; $('camview').hidden = true; quest = null; state('off'); rung = -1; ringTo(0); back(); }
 const state = s => { room.dataset.cam = s; const x = s === 'on' || mode === 'photo', own = mode === 'photo' && s !== 'on' && s !== 'wait'; room.dataset.own = own; $('go').title = s === 'on' || own ? 'Make a picture of this' : 'Use the camera'; $('go').setAttribute('aria-label', $('go').title); $('goword').textContent = s === 'on' ? 'Keep' : own ? 'Share' : noCam ? 'Take photo' : 'Camera'; icon($('side'), x ? 'stop' : 'photo'); $('sideword').textContent = x ? 'Close' : 'Upload'; $('photo').hidden = x || s === 'wait'; $('side').tabIndex = x ? 0 : -1; $('snap').hidden = !noCam || s === 'wait' || own; $('go').tabIndex = noCam && !own ? -1 : 0; };
 function widen(who, vw, vh) {                                 // several people rarely fit a tall frame, so step back until they all do
   let z = 1; if (who.length > 1) { const need = Math.max(...who.map(o => Math.abs(o.x - W / 2) + o.size * .62)); z = clamp(W / 2 / need, Math.min(W / vw, H / vh) / Math.max(W / vw, H / vh), 1); }
@@ -337,7 +339,7 @@ function blend(old, p) { return old.map((a, i) => { const d = Math.hypot(p[i][0]
 let stir = 1, tape = [], reelT = 0; const TAPE = 40;
 function roll(now) {                                           // the last three seconds of you, small, for the clip. They never leave this page
   if (now - reelT < 66 || !video || video.readyState < 2) return; reelT = now; if (tape.length && tape[0].wide !== W) tape = []; const f = tape.length >= TAPE ? tape.shift() : { c: document.createElement('canvas') }, h = 560, w = Math.round(h * W); if (f.c.width !== w || f.c.height !== h) { f.c.width = w; f.c.height = h; } f.t = now; f.wide = W;
-  const x = f.c.getContext('2d'), a = video.videoWidth, b = video.videoHeight, k = Math.max(w / a, h / b) * zoom; x.setTransform(1, 0, 0, 1, 0, 0); if (zoom < 1) { x.fillStyle = '#1d1c1b'; x.fillRect(0, 0, w, h); } if (!rear) x.setTransform(-1, 0, 0, 1, w, 0); x.drawImage(video, (w - a * k) / 2, (h - b * k) / 2, a * k, b * k); tape.push(f);
+  camera(f.c.getContext('2d'), w, h); tape.push(f);
 }
 async function see(now) {
   roll(now);
@@ -396,7 +398,7 @@ for (const i of ['photo', 'snap']) $(i).addEventListener('change', e => { const 
 
 // ---------- keep a painting, with the picture of you that it answered
 const kept = [];
-function snapYou() { const c = document.createElement('canvas'); const w = c.width = 1000 * W; c.height = 1000; const x = c.getContext('2d'); if (mode === 'cam' && video) { const a = video.videoWidth, b = video.videoHeight, k = Math.max(w / a, 1000 / b) * zoom; x.fillStyle = '#1d1c1b'; x.fillRect(0, 0, w, 1000); if (!rear) { x.translate(w, 0); x.scale(-1, 1); } x.drawImage(video, (w - a * k) / 2, (1000 - b * k) / 2, a * k, b * k); return c; } if (mode === 'photo') { x.drawImage($('photoview'), 0, 0, w, 1000); return c; } if (posing()) { const g = x.createRadialGradient(w / 2, 300, 0, w / 2, 300, 900); g.addColorStop(0, css('--wall')); g.addColorStop(1, css('--wallm')); x.fillStyle = g; x.fillRect(0, 0, w, 1000); if (man) x.drawImage(man.snap(U.P[0], w, 1000), 0, 0); else wooden(c, x); return c; } return null; }
+function snapYou() { const c = document.createElement('canvas'); const w = c.width = 1000 * W; c.height = 1000; const x = c.getContext('2d'); if (mode === 'cam' && video) { x.fillStyle = '#1d1c1b'; x.fillRect(0, 0, w, 1000); camera(x, w, 1000); return c; } if (mode === 'photo') { x.drawImage($('photoview'), 0, 0, w, 1000); return c; } if (posing()) { const g = x.createRadialGradient(w / 2, 300, 0, w / 2, 300, 900); g.addColorStop(0, css('--wall')); g.addColorStop(1, css('--wallm')); x.fillStyle = g; x.fillRect(0, 0, w, 1000); if (man) x.drawImage(man.snap(U.P[0], w, 1000), 0, 0); else wooden(c, x); return c; } return null; }
 const tint = () => ({ wall: css('--wall'), mid: css('--wallm'), low: css('--wall2'), ink: css('--ink'), dim: css('--dim'), shade: document.documentElement.dataset.theme === 'dark' ? '#000000' : '#2a251f' });
 const nameOf = q => [q.a, q.t + (q.y ? ', ' + q.y : '')], whoOf = o => o.n ? `${o.who}, ${ever(o.n)}` : o.who, HOME = 'thepaintedmirror.com';
 function printOf(o, k, base) {                                 // the finished picture
@@ -558,7 +560,7 @@ for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => man?.actin
 let was = 0;
 function loop(now) {
   const dt = Math.min(.05, (now - was) / 1000 || .016); was = now;
-  if (document.visibilityState === 'visible') { move(dt); if (held >= 0 && grip < 1) grip = Math.min(1, grip + dt * 7); if (!$('wall').open && !$('most').open && !frozen) { if (mode === 'load') enter(now, dt); else if (mode === 'show' && held < 0) { dance(now); lines(); if (!painter) choose(); } else if (mode === 'cam') see(now); } if (painter && cur && painter.frame(pc, now)) { painter = null; if (mode === 'show') say(hint); setTimeout(warmUp, 1200); } man?.tick(now); }
+  if (document.visibilityState === 'visible') { move(dt); redraw(); if (held >= 0 && grip < 1) grip = Math.min(1, grip + dt * 7); if (!$('wall').open && !$('most').open && !frozen) { if (mode === 'load') enter(now, dt); else if (mode === 'show' && held < 0) { dance(now); lines(); if (!painter) choose(); } else if (mode === 'cam') see(now); } if (painter && cur && painter.frame(pc, now)) { painter = null; if (mode === 'show') say(hint); setTimeout(warmUp, 1200); } man?.tick(now); }
   requestAnimationFrame(loop);
 }
 if (store.get('mirror-view') === 'split') view = 'split';
