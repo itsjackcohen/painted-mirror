@@ -170,14 +170,15 @@ function drag(i, x, y) {
   else { const h = mid(B, 7, 8), s = mid(B, 1, 2), dx = x - (h[0] + s[0]) / 2, dy = y - (h[1] + s[1]) / 2; U.P[0] = B.map(p => [p[0] + dx, p[1] + dy, 1]); }
 }
 const at = e => { const r = e.target.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; };
-function grab(x, y, touch, on) {
-  if (!U || U.kind !== 'body' || (on === yol) !== (view === 'split') || !posing() || frozen) return -1; const B = U.P[0]; let b = -1, d = touch ? .08 : .05; for (const i of HAND) { const e = Math.hypot(B[i][0] - x, B[i][1] - y) * (i === 0 || i === 5 || i === 6 || i > 10 ? .8 : 1); if (e < d) { d = e; b = i; } }
-  if (b < 0) { const h = mid(B, 7, 8), s = mid(B, 1, 2); if (Math.hypot((h[0] + s[0]) / 2 - x, (h[1] + s[1]) / 2 - y) < .09) b = 7; } return b;
+function grab(x, y, touch, on) {                               // which joint is under the finger, on the painting or on the man himself. A fingertip needs the same room however small he is drawn
+  if (!U || U.kind !== 'body' || !posing() || frozen) return -1; const B = U.P[0], tall = on.getBoundingClientRect().height || 1; let b = -1, d = clamp((touch ? 24 : 14) / tall, touch ? .08 : .05, .15); for (const i of HAND) { const e = Math.hypot(B[i][0] - x, B[i][1] - y) * (i === 0 || i === 5 || i === 6 || i > 10 ? .8 : 1); if (e < d) { d = e; b = i; } }
+  const small = on === yol && view === 'large', h = mid(B, 7, 8), s = mid(B, 1, 2), o = Math.hypot((h[0] + s[0]) / 2 - x, (h[1] + s[1]) / 2 - y); if (small && o < .1 && !(b === 5 || b === 6)) return -1; if (b < 0 && !small && o < .09) b = 7; return b;      // in the small picture his chest moves the picture, everything else moves him
 }
+let poke = null;                                               // a press only becomes a pull once it moves, so that a tap stays a tap
 for (const c of [lin, yol]) {
-  c.addEventListener('pointerdown', e => { const [x, y] = at(e), i = grab(x, y, e.pointerType !== 'mouse', c); if (i < 0) return; e.stopPropagation(); engage(); held = i; grip = 0; deck = null; c.setPointerCapture(e.pointerId); c.classList.add('drag'); if (mode !== 'pose') { shape(TALL); U = one(U.P[0].map(p => [...p])); proportion(); setMode('pose'); } rank = 0; say(''); });
-  c.addEventListener('pointermove', e => { const [x, y] = at(e); if (held < 0) { c.classList.toggle('near', grab(x, y, false, c) >= 0); return; } drag(held, clamp(x, 0, W), clamp(y, 0, H)); lines(); choose(); });
-  for (const t of ['pointerup', 'pointercancel']) c.addEventListener(t, () => { if (held >= 0) { held = -1; c.classList.remove('drag'); lines(); if (mode === 'pose') settle().then(() => mode === 'pose' && held < 0 && choose()); } });
+  c.addEventListener('pointerdown', e => { const [x, y] = at(e), i = grab(x, y, e.pointerType !== 'mouse', c); if (i < 0 || held >= 0) return; e.stopPropagation(); poke = { i, c, x: e.clientX, y: e.clientY }; c.setPointerCapture(e.pointerId); });
+  c.addEventListener('pointermove', e => { const [x, y] = at(e); if (poke?.c === c && held < 0) { if (Math.hypot(e.clientX - poke.x, e.clientY - poke.y) < 4 || !posing() || U?.kind !== 'body') return; engage(); held = poke.i; grip = 0; deck = null; c.classList.add('drag'); if (mode !== 'pose') { shape(TALL); U = one(U.P[0].map(p => [...p])); proportion(); setMode('pose'); } rank = 0; say(''); } if (held < 0) { c.classList.toggle('near', grab(x, y, false, c) >= 0); return; } if (poke?.c !== c) return; drag(held, clamp(x, 0, W), clamp(y, 0, H)); lines(); choose(); });
+  for (const t of ['pointerup', 'pointercancel']) c.addEventListener(t, () => { const tap = poke?.c === c && held < 0; if (poke?.c === c) poke = null; if (tap && c === yol && t === 'pointerup') look(view === 'large' ? 'split' : 'large'); if (held >= 0) { held = -1; c.classList.remove('drag'); lines(); if (mode === 'pose') settle().then(() => mode === 'pose' && held < 0 && choose()); } });
 }
 lin.addEventListener('click', () => { if (mode === 'photo' && !frozen) another(); });
 

@@ -67,7 +67,7 @@ export async function stage(phone, plain) {
   }
   return {
     canvas, open, get acting() { return !!act && !act.landed; }, get film() { return !!act?.film; }, get at() { return act && act.n; }, skip() { if (act) act.skip = true; }, rest() { if (act?.landed) finish(performance.now(), true); down = null; },
-    card(P, w, h) { box = [w, h]; const same = seen && seen.w === w && seen.h === h && seen.P.every((p, i) => Math.abs(p[0] - P[i][0]) + Math.abs(p[1] - P[i][1]) < 1e-5); want = P; if (!same) { dirty = [w, h]; seen = { P, w, h }; } }, fresh() { seen = null; },   // draw only when he has moved
+    card(P, w, h) { box = [w, h]; const same = seen && seen.w === w && seen.h === h && seen.P.every((p, i) => Math.abs(p[0] - P[i][0]) + Math.abs(p[1] - P[i][1]) < 1e-5); want = P; if (!same) { dirty = [w, h]; seen = { P: P.map(p => [p[0], p[1]]), w, h }; } }, fresh() { seen = null; },   // draw only when he has moved
     tick(now) { if (act) { play(now); return; } const busy = down && now - down.t < 1100; if (!busy && !dirty) return; const [w, h] = dirty || [m.w, m.h]; dirty = false; if (canvas.hidden || !w) return; m.size(w, h, 1); inFrame(now); },
     snap(P, w, h) { const k = down, o = box; want = P; down = null; m.size(w, h, 1); inFrame(0); down = k; dirty = o[0] ? o : false; return canvas; }
   };
