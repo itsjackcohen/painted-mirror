@@ -33,7 +33,8 @@ export async function stage(phone, plain) {
     if (s.skip && !s.landed) { if (!o.ready()) { if (s.film && !s.film.video.paused && s.hung) s.film.video.pause(); } else { if (!s.hung) { s.hung = true; o.hang(); } s.landed = true; finish(now, true); o.land(); return; } }
     let [w, h] = s.landed ? box : o.size(); if (!w) return; if (!s.landed) s.M = o.mark(); if (!s.on) begin(s, w); if (s.on < 2) return;
     const flip = side < 0, live = !s.film, cv = live ? canvas : s.film.canvas; if (cv !== s.cv) { s.cv = cv; o.show(cv); } cv.style.transform = flip ? 'scaleX(-1)' : '';
-    if (live) { if (!s.wait) s.n = min(N - 1, s.n + dt * FPS); if (gap > 46 && gap < 300) { if (++slow >= 12 && fine > .66) { fine *= .82; slow = 0; } } else slow = max(0, slow - 1);      // only if it truly cannot keep up; a steady 30 a second is fine } else { const n = s.film.take(); if (n >= 0) s.n = n; if (s.film.video.ended) s.n = N - 1; }
+    // he loses sharpness only if the machine truly cannot keep up; a steady 30 frames a second is fine
+    if (live) { if (!s.wait) s.n = min(N - 1, s.n + dt * FPS); if (gap > 46 && gap < 300) { if (++slow >= 12 && fine > .66) { fine *= .82; slow = 0; } } else slow = max(0, slow - 1); } else { const n = s.film.take(); if (n >= 0) s.n = n; if (s.film.video.ended) s.n = N - 1; }
     if (s.n >= HANG && !s.hung) { if (o.ready()) { s.hung = true; s.wait = false; o.hang(); if (!live) s.film.video.play().catch(() => { }); } else if (!s.wait) { s.wait = true; if (!live) s.film.video.pause(); } }
     if (s.n >= A.land && !s.landed) { s.landed = true; o.land(); [w, h] = box; if (!w) return; }
     // where the page wants him: the floor under him, or his hips in the air; and how long one torso is
